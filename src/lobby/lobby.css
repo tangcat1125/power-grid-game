@@ -1,0 +1,109 @@
+/* Reusable Lobby Component CSS */
+#lobby-container {
+    position: fixed;
+    top: 0; left: 0;
+    width: 100vw; height: 100vh;
+    background-size: cover;
+    background-position: center;
+    background-color: #111;
+    z-index: 3000;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    transition: opacity 1s ease-out;
+    font-family: 'Courier New', Courier, monospace;
+}
+#lobby-container .game-title {
+    color: #00ffcc;
+    font-size: 5vw;
+    text-shadow: 0.3vw 0.3vw 0 #000;
+    margin-bottom: 2vw;
+    background: rgba(0,0,0,0.5);
+    padding: 0 2vw;
+    border-radius: 1vw;
+    text-align: center;
+}
+#lobby-container .lobby-panel {
+    background: rgba(0, 0, 0, 0.85);
+    border: 0.4vw solid #aaa;
+    border-radius: 1vw;
+    padding: 2vw;
+    width: 60vw;
+    color: white;
+    box-shadow: 0 0 2vw #000;
+}
+#lobby-container .lobby-header {
+    font-size: 1.5vw;
+    margin-bottom: 1.5vw;
+    border-bottom: 2px solid #555;
+    padding-bottom: 1vw;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+#lobby-container #player-count-select,
+#lobby-container #game-years-select {
+    font-size: 1.3vw;
+    padding: 0.4vw 0.8vw;
+    background: #222;
+    color: #fff;
+    border: 0.15vw solid #aaa;
+    border-radius: 0.3vw;
+    font-family: inherit;
+    cursor: pointer;
+    vertical-align: middle;
+}
+
+#lobby-container #game-bankruptcy-check {
+    width: 1.6vw;
+    height: 1.6vw;
+    vertical-align: middle;
+    cursor: pointer;
+    accent-color: #00ffcc;
+    margin-left: 0.5vw;
+}
+
+#lobby-container .lobby-header label {
+    vertical-align: middle;
+}
+#lobby-container .player-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 1vw;
+    font-size: 1.2vw;
+    background: rgba(255,255,255,0.1);
+    padding: 0.5vw 1vw;
+    border-radius: 0.5vw;
+}
+#lobby-container .player-row select {
+    font-size: 1.2vw;
+    padding: 0.4vw 0.8vw;
+    background: #222;
+    color: #fff;
+    border: 0.15vw solid #777;
+    border-radius: 0.3vw;
+    font-family: inherit;
+    margin-left: 1vw;
+    cursor: pointer;
+    vertical-align: middle;
+}
+#lobby-container #btn-start-game {
+    width: 100%;
+    margin-top: 2vw;
+    padding: 1vw;
+    font-size: 2vw;
+    font-weight: bold;
+    background: #005500;
+    color: #00ffcc;
+    border: 0.3vw solid #00ffcc;
+    border-radius: 0.5vw;
+    cursor: pointer;
+    font-family: inherit;
+    transition: all 0.2s;
+}
+#lobby-container #btn-start-game:hover {
+    background: #008800;
+    transform: scale(1.02);
+}

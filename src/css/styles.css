@@ -1,0 +1,686 @@
+body, html {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background-color: #000;
+    font-family: 'Courier New', Courier, monospace; /* 16-bit feel */
+    user-select: none;
+}
+
+#game-container {
+    position: relative;
+    width: 100vw;
+    height: 100vh;
+    background-color: #111;
+    overflow: hidden;
+}
+
+#map-wrapper {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    transform-origin: 0 0;
+    transition: transform 0.3s ease-out;
+}
+
+#map {
+    position: absolute;
+    width: 400vw; /* 40 cols */
+    height: 240vw; /* 24 rows, assuming square cells */
+    top: 0; left: 0;
+    background-image: url('../../assets/backgrounds/bg.png');
+    background-size: 100% 100%;
+    background-repeat: no-repeat;
+}
+
+.grid-cell {
+    position: absolute;
+    box-sizing: border-box;
+    border: 1px solid rgba(255,255,255,0.1);
+}
+.grid-cell:hover {
+    border: 1px solid rgba(255,255,0,0.8);
+    background-color: rgba(255,255,0,0.2);
+    cursor: pointer;
+}
+
+/* HUD Top Left */
+#hud {
+    position: fixed;
+    top: 1vw;
+    left: 1vw;
+    background: rgba(0, 0, 0, 0.85);
+    border: 0.3vw solid #aaa;
+    border-radius: 0.5vw;
+    padding: 1vw; padding-bottom: 4vw;
+    color: white;
+    font-size: 1.2vw;
+    z-index: 1000;
+    cursor: pointer;
+    box-shadow: 0 0 1vw rgba(0,255,255,0.5);
+    transition: all 0.3s;
+}
+#hud:hover {
+    border-color: #fff;
+    box-shadow: 0 0 1.5vw rgba(0,255,255,0.8);
+}
+.hud-title {
+    font-weight: bold;
+    color: #00ffcc;
+    margin-bottom: 0.5vw;
+    border-bottom: 1px solid #555;
+    padding-bottom: 0.5vw;
+}
+.hud-details {
+    display: none; /* Shown when clicked or active */
+}
+.hud-expanded .hud-details {
+    display: block;
+}
+
+/* Toolbar Bottom Left (Vertical) */
+#toolbar {
+    position: fixed;
+    bottom: 2vw;
+    left: 1vw;
+    display: flex;
+    flex-direction: column;
+    gap: 0.5vw;
+    z-index: 1000;
+}
+.tool-btn {
+    width: 3vw;
+    height: 3vw;
+    background: rgba(0,0,0,0.7);
+    border: 0.2vw solid #aaa;
+    border-radius: 0.5vw;
+    color: white;
+    font-size: 1.5vw;
+    font-weight: bold;
+    cursor: pointer;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    transition: transform 0.1s, background 0.1s;
+}
+.tool-btn:hover {
+    background: rgba(50,50,50,0.9);
+    transform: scale(1.1);
+}
+.tool-btn:active {
+    transform: scale(0.9);
+}
+
+/* Weather Overlays */
+#weather-overlay {
+    position: absolute;
+    top: 0; left: 0;
+    width: 100%; height: 100%;
+    pointer-events: none;
+    z-index: 90;
+    background-size: 100% 100%;
+    background-repeat: no-repeat;
+    opacity: 0;
+    transition: opacity 1s;
+}
+
+/* Attack Animations */
+@keyframes floatRumor {
+    0% { transform: translateY(0) scale(0.5); opacity: 0; }
+    20% { transform: translateY(-1vw) scale(1); opacity: 1; }
+    80% { transform: translateY(-3vw) scale(1); opacity: 1; }
+    100% { transform: translateY(-4vw) scale(1.5); opacity: 0; }
+}
+.anim-rumor {
+    position: absolute;
+    width: 2.5vw;
+    height: 2.5vw;
+    background-image: url('../../assets/effects/rumor.png');
+    background-size: cover;
+    pointer-events: none;
+    z-index: 1500;
+    animation: floatRumor 2s ease-out forwards;
+}
+
+@keyframes bobProtest {
+    0% { transform: translateY(0); }
+    50% { transform: translateY(-0.5vw); }
+    100% { transform: translateY(0); }
+}
+.anim-protester {
+    position: absolute;
+    width: 2vw;
+    height: 3vw;
+    background-image: url('../../assets/effects/protester.png');
+    background-size: cover;
+    pointer-events: none;
+    z-index: 1500;
+    animation: bobProtest 0.4s infinite;
+}
+
+@keyframes shakeScreen {
+    0% { transform: translate(1px, 1px) rotate(0deg); }
+    10% { transform: translate(-1px, -2px) rotate(-1deg); }
+    20% { transform: translate(-3px, 0px) rotate(1deg); }
+    30% { transform: translate(3px, 2px) rotate(0deg); }
+    40% { transform: translate(1px, -1px) rotate(1deg); }
+    50% { transform: translate(-1px, 2px) rotate(-1deg); }
+    60% { transform: translate(-3px, 1px) rotate(0deg); }
+    70% { transform: translate(3px, 1px) rotate(-1deg); }
+    80% { transform: translate(-1px, -1px) rotate(1deg); }
+    90% { transform: translate(1px, 2px) rotate(0deg); }
+    100% { transform: translate(1px, -2px) rotate(-1deg); }
+}
+.quake-shake {
+    animation: shakeScreen 0.5s;
+    animation-iteration-count: infinite;
+}
+
+/* Endgame Modal */
+#endgame-modal {
+    position: fixed;
+    top: 50%; left: 50%;
+    transform: translate(-50%, -50%);
+    background: rgba(0, 0, 0, 0.95);
+    border: 0.4vw solid gold;
+    padding: 2vw;
+    color: white;
+    text-align: center;
+    z-index: 2000;
+    display: none;
+    width: 40vw;
+    border-radius: 1vw;
+    box-shadow: 0 0 3vw gold;
+}
+#endgame-modal h1 { color: gold; font-size: 3vw; margin-top: 0; }
+#endgame-modal p { font-size: 1.5vw; line-height: 1.5; }
+.restart-btn {
+    margin-top: 2vw;
+    padding: 1vw 2vw;
+    font-size: 1.5vw;
+    background: #333;
+    color: white;
+    border: 2px solid white;
+    cursor: pointer;
+    font-family: inherit;
+}
+.restart-btn:hover { background: #555; }
+
+
+
+/* Hand UI */
+#hand-container {
+    position: fixed;
+    bottom: -30vh;
+    left: 50%;
+    transform: translateX(-50%);
+    display: flex;
+    gap: 1vw;
+    padding: 1vw; padding-bottom: 4vw;
+    background: rgba(0, 0, 0, 0.7);
+    border-top-left-radius: 1vw;
+    border-top-right-radius: 1vw;
+    z-index: 2000;
+    transition: bottom 0.3s ease-in-out;
+}
+
+#hand-container.show {
+    bottom: 0;
+}
+
+.card-ui {
+    height: 20vh;
+    aspect-ratio: 2 / 3;
+    border-radius: 0.5vw;
+    border: 0.2vw solid #555;
+    background-color: #222;
+    cursor: pointer;
+    transition: all 0.2s;
+    position: relative;
+    text-align: center;
+    font-weight: bold;
+    color: #000;
+    overflow: hidden;
+}
+.card-ui:hover {
+    transform: translateY(-2vw) scale(1.1);
+    box-shadow: 0 1vw 1vw rgba(0,0,0,0.8);
+    z-index: 2001;
+}
+.card-ui.selected {
+    transform: translateY(-3vw) scale(1.2);
+    border-color: #00ffcc;
+    box-shadow: 0 0 2vw #00ffcc;
+    z-index: 2002;
+}
+.card-type-pr { background: linear-gradient(135deg, #e6ffe6, #b3ffb3); }
+.card-type-atk { background: linear-gradient(135deg, #ffe6e6, #ffb3b3); }
+.card-type-def { background: linear-gradient(135deg, #e6e6ff, #b3b3ff); }
+.card-type-buff { background: linear-gradient(135deg, #ffffe6, #ffffb3); }
+
+/* Village Info Panel */
+#village-panel {
+    position: fixed;
+    top: 50%; left: 50%;
+    transform: translate(-50%, -50%);
+    background: rgba(0,0,0,0.9);
+    border: 0.4vw solid #fff;
+    border-radius: 1vw;
+    padding: 2vw;
+    color: white;
+    z-index: 4000;
+    display: none;
+    text-align: center;
+    min-width: 20vw;
+}
+#village-panel h2 {
+    color: #00ffcc;
+    margin-top: 0;
+}
+.village-stat {
+    font-size: 1.5vw;
+    margin: 1vw 0;
+}
+#btn-village-close {
+    margin-top: 2vw;
+    padding: 0.5vw 2vw;
+    font-size: 1.5vw;
+    background: #333;
+    color: #fff;
+    cursor: pointer;
+}
+#btn-village-close:hover { background: #555; }
+
+/* ================= Card HUD ================= */
+
+
+#card-hand {
+    display: flex;
+    gap: 1.5vw;
+    flex-grow: 1;
+    justify-content: flex-start;
+    padding-left: 2vw;
+}
+
+.playing-card {
+    width: 9vw;
+    height: 14vw;
+    border-radius: 0.8vw;
+    border: 0.2vw solid #333;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: space-between;
+    padding: 1vw 0.5vw;
+    box-sizing: border-box;
+    color: #000;
+    font-family: 'Courier New', Courier, monospace;
+    font-weight: bold;
+    cursor: pointer;
+    box-shadow: 0 0.5vw 1vw rgba(0,0,0,0.5);
+    transition: transform 0.2s, box-shadow 0.2s;
+    background-color: #fff; /* fallback */
+    text-align: center;
+}
+
+.playing-card:hover {
+    transform: translateY(-2vw);
+    box-shadow: 0 1vw 2vw rgba(0,0,0,0.7);
+}
+
+.card-title {
+    font-size: 1.4vw;
+    margin-bottom: 0.5vw;
+}
+
+.card-type {
+    font-size: 0.8vw;
+    color: #555;
+    letter-spacing: 0.1vw;
+    border-bottom: 0.1vw solid #555;
+    padding-bottom: 0.2vw;
+    margin-bottom: 0.5vw;
+    width: 80%;
+}
+
+.card-desc {
+    font-size: 1vw;
+    flex-grow: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+/* Card Types Colors */
+.card-atk { background-color: #ffcccc; }
+.card-def { background-color: #ccccff; }
+.card-buff { background-color: #ffffcc; }
+.card-pr { background-color: #ccffcc; }
+
+#card-actions {
+    position: fixed;
+    bottom: 2vw;
+    right: 2vw;
+    z-index: 2000;
+    display: flex;
+    flex-direction: column;
+    gap: 1vw;
+    padding-right: 2vw;
+    min-width: 15vw;
+}
+
+.hud-action-btn {
+    background-color: #000;
+    color: #ffeb3b;
+    border: 0.3vw solid #ffeb3b;
+    border-radius: 2vw;
+    padding: 0.8vw 0;
+    font-size: 1.5vw;
+    font-weight: bold;
+    cursor: pointer;
+    box-shadow: 0 0.3vw 0.5vw rgba(0,0,0,0.5);
+    transition: transform 0.1s, background-color 0.2s;
+}
+
+.hud-action-btn:hover {
+    background-color: #333;
+    transform: scale(1.05);
+}
+
+.hud-action-btn:active {
+    transform: scale(0.95);
+}
+
+#btn-toggle-cards {
+    position: fixed;
+    bottom: 1vw;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 2001;
+    background-color: #4CAF50;
+    color: white;
+    padding: 0.5vw 1vw;
+    border-radius: 0.5vw;
+    font-size: 1.2vw;
+    cursor: pointer;
+    box-shadow: 0 0 1vw rgba(0,0,0,0.8);
+    transition: all 0.2s;
+}
+#btn-toggle-cards:hover {
+    background-color: #45a049;
+}
+
+
+/* Extracted from game.html inline styles */
+#build-menu {
+    position: absolute;
+    bottom: 20vw;
+    right: 15vw;
+    display: none;
+    flex-direction: column;
+    gap: 0.5vw;
+    z-index: 1005;
+    background: rgba(0,0,0,0.8);
+    padding: 1vw;
+    border: 0.2vw solid #ffd700;
+    border-radius: 0.5vw;
+}
+
+#build-menu h3 {
+    color: white;
+    margin: 0 0 1vw 0;
+    font-size: 1.5vw;
+    text-align: center;
+}
+
+#btn-build-cancel {
+    background: #555;
+    color: white;
+    margin-top: 0.5vw;
+}
+
+#village-sidebar {
+    position: absolute;
+    right: 1vw;
+    top: 50%;
+    transform: translateY(-50%);
+    display: flex;
+    flex-direction: column;
+    gap: 0.5vw;
+    z-index: 1000;
+}
+
+#hud-avatar {
+    width: 3vw;
+    height: 3vw;
+    object-fit: contain;
+    margin: 0.5vw auto;
+    display: block;
+    border-radius: 0.5vw;
+    background: rgba(0,0,0,0.5);
+}
+
+#btn-toggle-cards {
+    position: fixed;
+    bottom: 1vw;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 2001;
+    background: #333;
+    color: white;
+    padding: 0.5vw 2vw;
+    border-radius: 1vw;
+    cursor: pointer;
+    border: 0.1vw solid #888;
+    font-size: 1.2vw;
+}
+
+.village-stat-title {
+    font-size: 1vw;
+}
+
+#vp-influences {
+    font-size: 0.8vw;
+    text-align: left;
+    padding: 0.5vw;
+}
+
+
+/* New Card Dashboard Overlay */
+#card-dashboard-overlay {
+    position: fixed;
+    bottom: -50vh; /* Hidden by default */
+    left: 0;
+    width: 100%;
+    height: 40vh;
+    background-color: rgba(15, 15, 15, 0.95);
+    border-top: 0.2vw solid #444;
+    z-index: 1500;
+    display: flex;
+    flex-direction: column;
+    transition: bottom 0.3s ease-in-out;
+    box-shadow: 0 -1vw 2vw rgba(0,0,0,0.5);
+    font-family: monospace;
+}
+
+#card-dashboard-overlay.show {
+    bottom: 0;
+}
+
+#cd-header {
+    text-align: center;
+    color: #ff4d4d;
+    font-size: 1.5vw;
+    font-weight: bold;
+    padding: 1vw 0;
+    border-bottom: 0.1vw solid #333;
+    background-color: rgba(0, 0, 0, 0.5);
+}
+
+#cd-content {
+    display: flex;
+    flex: 1;
+    height: calc(100% - 3.5vw);
+}
+
+.cd-section {
+    display: flex;
+    flex-direction: column;
+    padding: 1vw;
+    box-sizing: border-box;
+}
+
+#cd-hand-section {
+    flex: 1.6;
+}
+
+#cd-staging-section {
+    flex: 1;
+    padding-right: 18vw; /* Leaves space for the bottom right action buttons */
+}
+
+.cd-divider {
+    width: 0.1vw;
+    background-color: #333;
+    margin: 1vw 0;
+}
+
+.cd-title {
+    font-size: 1.2vw;
+    font-weight: bold;
+}
+
+#card-staging-area, #hand-container-new {
+    flex: 1;
+    display: flex;
+    gap: 1vw;
+    align-items: center;
+    justify-content: center;
+    overflow-x: auto;
+    overflow-y: hidden;
+    padding: 1vw;
+}
+
+/* Redefine card-ui inside dashboard to be larger */
+#card-dashboard-overlay .card-ui {
+    height: 26vh;
+    aspect-ratio: 2 / 3;
+    width: auto;
+    background-color: #333;
+    border: 0.2vw solid #666;
+    border-radius: 0.5vw;
+    box-shadow: 0 0.5vw 1vw rgba(0,0,0,0.5);
+    cursor: pointer;
+    transition: transform 0.2s, box-shadow 0.2s, border-color 0.2s;
+    flex-shrink: 0;
+    overflow: hidden;
+}
+
+#card-dashboard-overlay .card-ui:hover {
+    transform: translateY(-1vw) scale(1.05);
+    box-shadow: 0 1vw 2vw rgba(0,0,0,0.8);
+    border-color: #aaa;
+}
+
+#card-dashboard-overlay .card-ui.selected {
+    border-color: #00ffff;
+    box-shadow: 0 0 1.5vw #00ffff;
+    transform: translateY(-1vw);
+}
+
+#card-dashboard-overlay .card-ui.staged {
+    border-color: #ffcc00;
+    box-shadow: 0 0 1.5vw #ffcc00;
+}
+
+/* Adjust button placement slightly above dashboard when open */
+#btn-toggle-cards {
+    transition: bottom 0.3s;
+}
+#card-dashboard-overlay.show ~ #btn-toggle-cards {
+    bottom: 42vh;
+}
+
+
+@keyframes effectPop {
+    0% { transform: scale(0.1) translateY(2vw); opacity: 0; }
+    30% { transform: scale(1.2) translateY(-1vw); opacity: 1; }
+    50% { transform: scale(1.0) translateY(0); opacity: 1; }
+    80% { transform: scale(1.0) translateY(0); opacity: 1; }
+    100% { transform: scale(1.5) translateY(-2vw); opacity: 0; }
+}
+
+/* Player Power Grid Lines & Financial UI */
+#player-lines {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    z-index: 80;
+    pointer-events: none;
+}
+.power-burst {
+    pointer-events: none;
+    font-weight: bold;
+    text-shadow: 0 0 6px rgba(255,255,255,0.9), 0 0 12px currentColor;
+    mix-blend-mode: screen;
+}
+.line-pole-marker {
+    pointer-events: none;
+    transform: translate(-50%, -50%);
+    opacity: 0.95;
+}
+.bar-fill {
+    height: 100%;
+    transition: width 0.3s;
+}
+.bar-bg {
+    width: 100%;
+    height: 1vw;
+    background: #333;
+    border: 1px solid #fff;
+    position: relative;
+    border-radius: 2px;
+    overflow: hidden;
+}
+.finance-pie {
+    width: 7vw;
+    height: 7vw;
+    border-radius: 50%;
+    border: 2px solid rgba(255,255,255,0.8);
+    box-shadow: 0 0 18px rgba(255,255,255,0.2);
+    flex: 0 0 auto;
+}
+.finance-legend {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 0.25vw;
+    font-size: 0.75vw;
+    color: #fff;
+}
+.finance-legend-item {
+    display: flex;
+    justify-content: space-between;
+    gap: 0.5vw;
+    align-items: center;
+    white-space: nowrap;
+}
+.finance-legend-swatch {
+    width: 0.7vw;
+    height: 0.7vw;
+    display: inline-block;
+    margin-right: 0.35vw;
+    border: 1px solid rgba(255,255,255,0.6);
+    flex: 0 0 auto;
+}
+.finance-chart-wrap {
+    display: flex;
+    gap: 1vw;
+    align-items: center;
+    margin-top: 0.8vw;
+}

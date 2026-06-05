@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>16-bit 台灣綠電生存戰 - 大廳</title>
+    <!-- CSS is loaded dynamically by lobby.js -->
+</head>
+<body style="margin:0; padding:0; background:#111;">
+    <div id="lobby-root"></div>
+    <script src="src/lobby/lobby.js?v=6"></script>
+    <script>
+        window.addEventListener('DOMContentLoaded', () => {
+            window.LOBBY_SYSTEM.create(document.getElementById('lobby-root'), {
+                onStart: function(configs, settings) {
+                    // Save configs to sessionStorage
+                    sessionStorage.setItem('powerGridConfigs', JSON.stringify(configs));
+                    sessionStorage.setItem('powerGridSettings', JSON.stringify(settings || {maxYears: 3, bankruptcyEnabled: true}));
+                    
+                    // 為了讓網址列停留在 index.html，我們把畫面替換成滿版 iframe 來載入 game.html
+                    document.body.innerHTML = '<iframe src="game.html" style="width:100vw; height:100vh; border:none; margin:0; padding:0; display:block; overflow:hidden;"></iframe>';
+                }
+            });
+        });
+    </script>
+</body>
+</html>

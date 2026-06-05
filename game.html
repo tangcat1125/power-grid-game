@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>16-bit 台灣綠電生存戰</title>
+    <!-- Cache busting to ensure latest styles load -->
+    <link rel="stylesheet" href="src/css/styles.css?v=2">
+</head>
+<body>
+    <div id="game-container">
+        <!-- Main Map Area -->
+        <div id="map-wrapper">
+            <div id="map">
+                <!-- Dynamic Electric Grid Overlay -->
+                <svg id="player-lines" viewBox="0 0 40 24" style="position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; z-index: 80;"></svg>
+                <!-- Weather Overlay -->
+                <div id="weather-overlay"></div>
+            </div>
+        </div>
+
+        <!-- Build Menu Overlay -->
+        <div id="build-menu">
+            <h3>選擇建設項目</h3>
+            <button class="action-btn" id="btn-build-substation">⚡ 變電所</button>
+            <button class="action-btn" id="btn-build-pole">🗼 高壓電塔</button>
+            <button class="action-btn" id="btn-build-solar-horiz">☀️ 光電系統 (橫向)</button>
+            <button class="action-btn" id="btn-build-solar-vert">☀️ 光電系統 (直向)</button>
+            <button class="action-btn" id="btn-build-wind-onshore">🌬️ 陸域風電</button>
+            <button class="action-btn" id="btn-build-wind-offshore">🌊 離岸風電</button>
+            <button class="action-btn" id="btn-build-cancel">取消</button>
+        </div>
+
+        <!-- Right Sidebar for Villages -->
+        <div id="village-sidebar">
+            <!-- Buttons dynamically generated -->
+        </div>
+
+        <!-- Floating Action Buttons (Bottom Right) -->
+        <div id="card-actions">
+            <button class="hud-action-btn" id="btn-action-build">建設</button>
+            <button class="hud-action-btn" id="btn-action-cards">回卡牌區</button>
+            <button class="hud-action-btn" id="btn-action-endturn">結束玩家回合</button>
+        </div>
+
+
+
+        <!-- Top Left HUD -->
+        <div id="hud">
+            <div class="hud-title">查看玩家資訊</div>
+            <img id="hud-avatar" src="">
+            <div class="hud-details" id="hud-details">
+                <div>公司：<span id="hud-company">-</span></div>
+                <div>資金：<span id="hud-money">0</span> 億</div>
+                <div>電力：<span id="hud-power">0</span> kW</div>
+                <div>工班：<span id="hud-crews">0</span></div>
+            </div>
+            <div style="margin-top: 1vw;">回合：<span id="turn-count">0</span> (第<span id="current-year">1</span>年 <span id="current-month">1</span>月 第<span id="current-week">1</span>週)</div>
+            <div>日期：<span id="current-day" style="color:#00ffff; font-weight:bold;">星期一</span></div>
+            <div>氣候：<span id="current-weather">晴天</span></div>
+            <div style="font-size: 0.8vw; color: #888; margin-top: 0.5vw;">(點擊返回總部)</div>
+            
+            <div id="sim-prompt" style="display:none; color:#ffcc00; font-weight:bold; margin-top: 1vw; animation: blink 1s infinite;">⏳ 一週模擬推演中...</div>
+        </div>
+
+        <!-- Bottom Left Toolbar -->
+        <div id="toolbar">
+            <div class="tool-btn" id="btn-zoom-in" title="放大">+</div>
+            <div class="tool-btn" id="btn-zoom-out" title="縮小">-</div>
+            <div class="tool-btn" id="btn-zoom-reset" title="回到原點">R</div>
+            <div class="tool-btn" id="btn-audio" title="音效開關">🔊</div>
+        </div>
+
+        <!-- Card Dashboard Overlay -->
+        <button id="btn-toggle-cards">📁 卡牌資料夾</button>
+        <div id="card-dashboard-overlay">
+            <div id="cd-header">現在是 <span id="cd-player-name">---</span> 的回合</div>
+            <div id="cd-content">
+                <div class="cd-section" id="cd-hand-section">
+                    <div class="cd-title" style="color: #00ffff; text-align: center; margin-bottom: 1vw;">手牌區 <span style="font-size:0.8vw;color:#aaa;">(點選卡牌準備發動)</span></div>
+                    <div id="hand-container-new"></div>
+                </div>
+                <div class="cd-divider"></div>
+                <div class="cd-section" id="cd-staging-section">
+                    <div class="cd-title" style="color: #ffcc00; text-align: center; margin-bottom: 1vw;">卡牌排程 (準備區)</div>
+                    <div id="card-staging-area"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Village Info Panel -->
+        <div id="village-panel">
+            <h2 id="vp-name">村莊名稱</h2>
+            <div class="village-stat">人口：<span id="vp-pop">0</span></div>
+            <div class="village-stat">幸福度：<span id="vp-happiness">0</span>%</div>
+            <div class="village-stat">綠電支持：<span id="vp-green">0</span>%</div>
+            <div class="village-stat village-stat-title">公司影響力：</div>
+            <div id="vp-influences"></div>
+            <button id="btn-village-close">關閉</button>
+        </div>
+
+        <!-- Player Details Popup -->
+        <div id="player-details-popup" style="position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; background: rgba(0,0,0,0.7); z-index: 2500; display: none; justify-content: center; align-items: center;">
+            <div class="ui-panel" style="width: 40vw; background: #0000aa; border: 4px solid #fff; padding: 2vw; text-align: left; color: #ffcc00; pointer-events: auto; box-shadow: 0 0 25px rgba(255,255,255,0.3);">
+                <h2 id="details-player-name" style="font-size: 2vw; border-bottom: 2px solid #fff; padding-bottom: 0.5vw; margin-bottom: 1vw; text-shadow: 2px 2px #000;">玩家詳情</h2>
+                
+                <div style="display: flex; flex-direction: column; gap: 1vw; font-size: 1.2vw;">
+                    <div>
+                        <span style="color:#fff;">總部耐久：</span>
+                        <span id="details-hq-health">100%</span>
+                        <div class="bar-bg" style="width: 100%; height: 1vw; margin-top: 0.2vw;"><div id="details-hq-bar" class="bar-fill" style="width: 100%; background: #33cc33;"></div></div>
+                    </div>
+                    <div>
+                        <span style="color:#fff;">設施耐久：</span>
+                        <span id="details-facility-health">100%</span>
+                        <div class="bar-bg" style="width: 100%; height: 1vw; margin-top: 0.2vw;"><div id="details-facility-bar" class="bar-fill" style="width: 100%; background: #33cc33;"></div></div>
+                    </div>
+                    <div style="border: 1px dashed #fff; padding: 0.8vw; background: rgba(0,0,0,0.3);">
+                        <div style="color: #ffcc00; font-weight: bold; margin-bottom: 0.4vw;">財務資訊</div>
+                        <div id="details-financials" style="color: #fff; line-height: 1.5;">
+                            - 發電收益：0 G<br>
+                            - 工班維修：200 G<br>
+                            - 每月淨盈餘：-200 G
+                        </div>
+                        <div id="details-finance-chart" class="finance-chart-wrap"></div>
+                    </div>
+                    <div>
+                        <div style="color: #ffcc00; font-weight: bold; margin-bottom: 0.4vw;">影響村落</div>
+                        <div id="details-villages" style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.5vw; color: #fff;">
+                            <!-- Dynamically generated -->
+                        </div>
+                    </div>
+                </div>
+                
+                <div style="display: flex; gap: 1vw; margin-top: 2vw; justify-content: flex-end;">
+                    <button id="btn-repair-player" class="hud-action-btn" style="background: #00aa00; display: none;">維修總部與設施 (-500G)</button>
+                    <button class="hud-action-btn" style="background: #ff3333;" onclick="window.RENDERER.hidePlayerDetails()">關閉</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Endgame Modal -->
+        <div id="endgame-modal">
+            <h1>遊戲結束</h1>
+            <p id="endgame-winner"></p>
+            <p id="endgame-analysis"></p>
+            <button class="restart-btn" id="btn-restart">回到大廳</button>
+        </div>
+    </div>
+
+    <!-- Background Audio -->
+    <audio id="bgm" src="assets/audio/bgm.mp3" loop></audio>
+    <audio id="sfx-weather" src="assets/audio/typhoon.mp3"></audio>
+
+    <!-- Load Scripts in dependency order (No ES modules for file:// compatibility) -->
+    <script src="src/js/state.js?v=4"></script>
+    <script src="src/js/cards.js?v=4"></script>
+    <script src="src/js/engine.js?v=4"></script>
+    <script src="src/js/renderer.js?v=4"></script>
+    <script src="src/js/events.js?v=4"></script>
+    <script src="src/js/endgame.js?v=4"></script>
+    <script src="src/js/main.js?v=4"></script>
+</body>
+</html>

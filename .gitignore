@@ -1,0 +1,8 @@
+backups/
+scratch/
+*.pptx
+*.docx
+Development_Workbook.md
+scratch_recovered.txt
+process_assets.py
+test_logic.js
