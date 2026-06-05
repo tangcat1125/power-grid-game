@@ -7,6 +7,11 @@ const EVENTS = window.EVENTS = {
         window.STATE.buildMode = null;
         const menu = document.getElementById('build-menu');
         if (menu) menu.style.display = 'none';
+        
+        // Restore card-actions panel visibility!
+        const actions = document.getElementById('card-actions');
+        if (actions) actions.style.display = 'flex';
+        
         if (reopenCards) {
             const overlay = document.getElementById('card-dashboard-overlay');
             if (overlay) overlay.classList.add('show');
@@ -28,11 +33,20 @@ const EVENTS = window.EVENTS = {
         });
 
         const bgm = document.getElementById('bgm');
-        document.getElementById('btn-audio').addEventListener('click', () => {
-            if (bgm.paused) {
-                bgm.play().catch(e => console.log("BGM Play failed:", e));
+        const sfx = document.getElementById('sfx-weather');
+        const btnAudio = document.getElementById('btn-audio');
+        btnAudio.addEventListener('click', () => {
+            const isMuted = !bgm.muted;
+            bgm.muted = isMuted;
+            if (sfx) sfx.muted = isMuted;
+            
+            if (isMuted) {
+                btnAudio.innerText = '🔇';
             } else {
-                bgm.pause();
+                btnAudio.innerText = '🔊';
+                if (bgm.paused) {
+                    bgm.play().catch(e => console.log("BGM Play failed:", e));
+                }
             }
         });
 
@@ -47,6 +61,17 @@ const EVENTS = window.EVENTS = {
                 window.RENDERER.centerOnHQ(window.STATE.players[window.STATE.currentPlayerIndex]);
             }
         });
+
+        const avatarImg = document.getElementById('hud-avatar');
+        if (avatarImg) {
+            avatarImg.style.cursor = 'pointer'; // Ensure pointer cursor is shown on hover
+            avatarImg.addEventListener('click', (e) => {
+                e.stopPropagation(); // Avoid triggering hud collapse/expand
+                if (window.STATE && window.STATE.players.length > 0) {
+                    window.RENDERER.showPlayerDetails(window.STATE.currentPlayerIndex);
+                }
+            });
+        }
 
         const btnToggleCards = document.getElementById('btn-toggle-cards');
         const cardDashboard = document.getElementById('card-dashboard-overlay');
@@ -84,6 +109,20 @@ const EVENTS = window.EVENTS = {
             document.getElementById('card-actions').style.display = 'none';
         });
 
+        document.getElementById('btn-build-tower').addEventListener('click', () => {
+            if (window.STATE.turnCount < 1) { alert('第一回合（第 0 回合）總公司建造中，不能興建其他營利建物！'); return; }
+            const player = window.STATE.players[window.STATE.currentPlayerIndex];
+            const builtTowers = (player.buildings || []).filter(b => b.type === 'tower').length;
+            const constTowers = (window.STATE.constructions || []).filter(c => c.playerId === player.id && c.type === 'tower').length;
+            if (builtTowers + constTowers >= 2) {
+                alert('每家公司興建的高壓電塔限額 2 座（包含建造中與已完工）！');
+                return;
+            }
+            window.STATE.buildMode = 'tower';
+            document.getElementById('build-menu').style.display = 'none';
+            document.getElementById('card-actions').style.display = 'none';
+        });
+
         document.getElementById('btn-build-solar-horiz').addEventListener('click', () => {
             window.STATE.buildMode = 'solar_horiz';
             document.getElementById('build-menu').style.display = 'none';
@@ -104,6 +143,13 @@ const EVENTS = window.EVENTS = {
 
         document.getElementById('btn-build-wind-offshore').addEventListener('click', () => {
             window.STATE.buildMode = 'wind_offshore';
+            document.getElementById('build-menu').style.display = 'none';
+            document.getElementById('card-actions').style.display = 'none';
+        });
+
+        document.getElementById('btn-build-incinerator').addEventListener('click', () => {
+            if (window.STATE.turnCount < 1) { alert('第一回合（第 0 回合）總公司建造中，不能興建其他營利建物！'); return; }
+            window.STATE.buildMode = 'incinerator';
             document.getElementById('build-menu').style.display = 'none';
             document.getElementById('card-actions').style.display = 'none';
         });
@@ -349,23 +395,35 @@ const EVENTS = window.EVENTS = {
             return;
         }
 
-        if (c < 0 || c + 1 >= window.MAP.cols || r < 0 || r + 1 >= window.MAP.rows) {
+        let w = 2;
+        let h = 2;
+        if (buildType === 'pole') {
+            w = 1;
+            h = 1;
+        } else if (buildType === 'solar_horiz') {
+            w = 2;
+            h = 1;
+        } else if (buildType === 'solar_vert') {
+            w = 1;
+            h = 2;
+        }
+
+        if (c < 0 || c + w > window.MAP.cols || r < 0 || r + h > window.MAP.rows) {
             alert('超出地圖範圍！');
             window.EVENTS.exitBuildMode(true);
             return;
         }
 
-        // Terrain Check
-        const isSea = (c <= 12);
+        // Terrain Check using dynamically mapped coastline
         if (buildType === 'wind_offshore') {
-            if (!isSea) {
-                alert('離岸風電只能建造在海域（左側 C <= 12 的區域）！');
+            if (!window.MAP.isAreaSea(c, r, w, h)) {
+                alert('離岸風電只能建造在海域（左側藍色水域）！');
                 window.EVENTS.exitBuildMode(true);
                 return;
             }
         } else {
-            if (isSea) {
-                alert('陸地設施（變電所、高壓電塔、光電系統、陸域風電）不能建造在海域！');
+            if (!window.MAP.isAreaLand(c, r, w, h)) {
+                alert('陸地設施（變電所、高壓電塔、電線桿、光電系統、陸域風電、綠能垃圾焚化系統）不能建造在海域！');
                 window.EVENTS.exitBuildMode(true);
                 return;
             }
@@ -374,11 +432,13 @@ const EVENTS = window.EVENTS = {
         // Cost Check & Deduction
         const BUILD_COSTS = {
             pole: 200,
+            tower: 1200,
             substation: 1000,
             solar_horiz: 1500,
             solar_vert: 1500,
             wind_onshore: 2000,
-            wind_offshore: 4000
+            wind_offshore: 4000,
+            incinerator: 3500
         };
         const cost = BUILD_COSTS[buildType] || 0;
         if (player.money < cost) {
@@ -387,12 +447,9 @@ const EVENTS = window.EVENTS = {
             return;
         }
 
-        let occupied = window.STATE.players.some(p => p.hq && p.hq.c === c && p.hq.r === r);
-        if (!occupied) occupied = window.STATE.players.some(p => p.buildings && p.buildings.some(b => b.c === c && b.r === r));
-        if (!occupied) occupied = window.STATE.constructions.some(constObj => constObj.c === c && constObj.r === r);
-
+        let occupied = window.TRANSMISSION.isAreaOccupied(c, r, w, h);
         if (occupied) {
-            alert('這裡已經有建築物或正在施工中！');
+            alert('這裡已經有建築物、村落或正在施工中！');
             window.EVENTS.exitBuildMode(true);
             return;
         }
@@ -412,8 +469,8 @@ const EVENTS = window.EVENTS = {
             companyId: player.company.id,
             c: c,
             r: r,
-            w: 2,
-            h: 2,
+            w: w,
+            h: h,
             turnsLeft: 2,
             hideForAnim: true
         });
@@ -450,26 +507,15 @@ const EVENTS = window.EVENTS = {
             return;
         }
 
-        // Check if out of bounds
-        if (c < 0 || c + 1 >= window.MAP.cols || r < 0 || r + 1 >= window.MAP.rows) {
-            alert('超出地圖範圍！');
+        if (!window.MAP.isAreaLand(c, r, 2, 2)) {
+            alert('總公司不能建造在海域！');
             return;
         }
 
-        // Check if occupied by another HQ or construction
-        let occupied = window.STATE.players.some(p => p.hq && p.hq.c === c && p.hq.r === r);
-        if (!occupied) occupied = window.STATE.constructions.some(constObj => constObj.c === c && constObj.r === r);
-        
-        // Check if occupied by ANY village area
-        if (!occupied) {
-            occupied = window.STATE.villages.some(v => {
-                return (c >= v.c && c < v.c + v.w && r >= v.r && r < v.r + v.h) ||
-                       (c + 1 >= v.c && c + 1 < v.c + v.w && r + 1 >= v.r && r + 1 < v.r + v.h);
-            });
-        }
-
+        // Check if occupied using unified isAreaOccupied
+        let occupied = window.TRANSMISSION.isAreaOccupied(c, r, 2, 2);
         if (occupied) {
-            alert('這個地點已經有其他建築或村落了！');
+            alert('這個地點已經有其他建築、村落或正在施工了！');
             return;
         }
 

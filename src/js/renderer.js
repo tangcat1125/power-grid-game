@@ -38,20 +38,6 @@ const RENDERER = window.RENDERER = {
             
             handDiv.appendChild(cardDiv);
         });
-        
-        // Actions setup
-        const actionBtns = document.querySelectorAll('.hud-action-btn');
-        actionBtns.forEach(btn => {
-            btn.addEventListener('click', (e) => {
-                if(e.target.innerText === '建設') {
-                    // Hide HUD temporarily to build
-                    document.getElementById('card-actions').style.display = 'none';
-                    alert('【建設模式啟動】\\n現在可以點擊地圖鋪設電塔！');
-                } else if(e.target.innerText === '回卡牌區') {
-                    document.getElementById('card-actions').style.display = 'flex';
-                }
-            });
-        });
     },
 
     initVillageSidebar: function() {
@@ -99,6 +85,20 @@ const RENDERER = window.RENDERER = {
     },
 
     init: function() {
+        if (!document.getElementById('antigravity-grid-styles')) {
+            const style = document.createElement('style');
+            style.id = 'antigravity-grid-styles';
+            style.innerHTML = `
+                @keyframes led-blink {
+                    0% { opacity: 0.25; filter: brightness(0.7); }
+                    100% { opacity: 1.0; filter: brightness(1.4); }
+                }
+                .led-marker {
+                    animation: led-blink 0.6s infinite alternate ease-in-out;
+                }
+            `;
+            document.head.appendChild(style);
+        }
         this.mapDiv = document.getElementById('map');
         this.wrapperDiv = document.getElementById('map-wrapper');
         this.hud = document.getElementById('hud');
@@ -169,7 +169,7 @@ const RENDERER = window.RENDERER = {
                 marker.style.position = 'absolute';
                 marker.style.left = (p.hq.c * cellWidth) + 'vw';
                 marker.style.top = (p.hq.r * cellHeight) + 'vw';
-                marker.style.width = (2 * cellWidth) + 'vw'; // default 2x2
+                marker.style.width = (2 * cellWidth) + 'vw';
                 marker.style.height = (2 * cellHeight) + 'vw';
                 marker.style.backgroundImage = `url('${p.company.logo}')`;
                 marker.style.backgroundSize = 'contain';
@@ -179,6 +179,11 @@ const RENDERER = window.RENDERER = {
                 marker.style.borderRadius = '0.5vw';
                 marker.style.boxShadow = `0 0 1vw ${p.company.color}`;
                 marker.style.zIndex = '90';
+                marker.style.cursor = 'pointer';
+                marker.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    this.showPlayerDetails(p.index);
+                });
                 this.mapDiv.appendChild(marker);
             }
             if (p.buildings) {
@@ -188,109 +193,59 @@ const RENDERER = window.RENDERER = {
                     marker.style.position = 'absolute';
                     marker.style.left = (b.c * cellWidth) + 'vw';
                     marker.style.top = (b.r * cellHeight) + 'vw';
-                    marker.style.width = (2 * cellWidth) + 'vw';
-                    marker.style.height = (2 * cellHeight) + 'vw';
+                    
+                    let bw = b.w || (b.type === 'pole' ? 1 : (b.type === 'solar_horiz' ? 2 : (b.type === 'solar_vert' ? 1 : 2)));
+                    let bh = b.h || (b.type === 'pole' ? 1 : (b.type === 'solar_horiz' ? 1 : (b.type === 'solar_vert' ? 2 : 2)));
+                    marker.style.width = (bw * cellWidth) + 'vw';
+                    marker.style.height = (bh * cellHeight) + 'vw';
                     
                     let bgImg = '';
                     if (b.type === 'substation') bgImg = 'substation.png';
                     else if (b.type === 'pole') bgImg = 'power_pole.png';
+                    else if (b.type === 'tower') bgImg = 'tower.png';
                     else if (b.type === 'solar_horiz') bgImg = 'solar_horizontal.png';
                     else if (b.type === 'solar_vert') bgImg = 'solar_vertical.png';
                     else if (b.type === 'wind_onshore') bgImg = 'wind_onshore.png';
                     else if (b.type === 'wind_offshore') bgImg = 'wind_offshore.png';
-                    else if (b.type === 'hq') return; // rendered separately
+                    else if (b.type === 'incinerator') bgImg = 'incinerator.png';
+                    else if (b.type === 'hq') return;
 
                     marker.style.backgroundImage = `url('assets/buildings/${bgImg}')`;
                     marker.style.backgroundSize = 'contain';
                     marker.style.backgroundPosition = 'center';
                     marker.style.backgroundRepeat = 'no-repeat';
                     marker.style.zIndex = '85';
-                    marker.style.borderBottom = `0.3vw solid ${p.company.color}`;
+                    
+                    // Show player color
+                    if (b.type === 'pole' || b.type === 'tower') {
+                        marker.style.border = `0.15vw solid ${p.company.color}`;
+                        marker.style.borderRadius = '0.3vw';
+                        marker.style.boxShadow = `0 0 0.5vw ${p.company.color}`;
+                        
+                        let led = document.createElement('div');
+                        led.className = 'led-marker';
+                        led.style.position = 'absolute';
+                        led.style.width = '0.5vw';
+                        led.style.height = '0.5vw';
+                        led.style.borderRadius = '50%';
+                        led.style.backgroundColor = p.company.color;
+                        led.style.border = '0.08vw solid #fff';
+                        led.style.top = '10%';
+                        led.style.left = '50%';
+                        led.style.transform = 'translateX(-50%)';
+                        led.style.boxShadow = `0 0 0.5vw ${p.company.color}`;
+                        marker.appendChild(led);
+                    } else {
+                        marker.style.borderBottom = `0.3vw solid ${p.company.color}`;
+                    }
                     this.mapDiv.appendChild(marker);
                 });
             }
         });
-        this.updatePlayerLines();
+        window.TRANSMISSION.updateLines();
     },
 
-    updatePlayerLines: function() {
-        const svg = document.getElementById('player-lines');
-        if (!svg) return;
-        svg.innerHTML = '';
 
-        window.STATE.players.forEach(p => {
-            if (!p.hq) return;
-            
-            // Loop through finished buildings
-            const activeGens = (p.buildings || []).filter(b => b.type === 'solar_horiz' || b.type === 'solar_vert' || b.type === 'wind_onshore' || b.type === 'wind_offshore' || b.type === 'substation' || b.type === 'pole');
-            
-            activeGens.forEach(b => {
-                let startX = b.c + 1;
-                let startY = b.r + 1;
-                let endX = p.hq.c + 1;
-                let endY = p.hq.r + 1;
-
-                // Orthogonal routing logic
-                let midX = (startX + endX) / 2;
-                let pathD = `M ${startX} ${startY} L ${midX} ${startY} L ${midX} ${endY} L ${endX} ${endY}`;
-
-                // Create SVG path element for line
-                const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-                path.setAttribute('d', pathD);
-                path.setAttribute('stroke', p.company.color);
-                path.setAttribute('stroke-width', '0.12');
-                path.setAttribute('fill', 'none');
-                path.setAttribute('opacity', '0.85');
-                path.setAttribute('stroke-linecap', 'round');
-                path.setAttribute('stroke-linejoin', 'round');
-                svg.appendChild(path);
-
-                // Flow animation for electricity (lightning symbol)
-                const animText = document.createElementNS('http://www.w3.org/2000/svg', 'text');
-                animText.setAttribute('fill', p.company.color);
-                animText.setAttribute('font-size', '0.75');
-                animText.setAttribute('text-anchor', 'middle');
-                animText.setAttribute('dominant-baseline', 'middle');
-                animText.setAttribute('class', 'power-burst');
-                animText.textContent = '⚡';
-
-                const animMotion = document.createElementNS('http://www.w3.org/2000/svg', 'animateMotion');
-                animMotion.setAttribute('dur', '3s');
-                animMotion.setAttribute('repeatCount', 'indefinite');
-                animMotion.setAttribute('path', pathD);
-                animText.appendChild(animMotion);
-                svg.appendChild(animText);
-
-                // Add connection to nearest village
-                let nearestV = null;
-                let minDist = Infinity;
-                window.STATE.villages.forEach(v => {
-                    let vCenterX = v.c + v.w/2;
-                    let vCenterY = v.r + v.h/2;
-                    let dist = Math.abs(startX - vCenterX) + Math.abs(startY - vCenterY);
-                    if (dist < minDist) {
-                        minDist = dist;
-                        nearestV = v;
-                    }
-                });
-                if (nearestV) {
-                    let vX = nearestV.c + nearestV.w/2;
-                    let vY = nearestV.r + nearestV.h/2;
-                    let midVX = (startX + vX) / 2;
-                    let villagePathD = `M ${startX} ${startY} L ${midVX} ${startY} L ${midVX} ${vY} L ${vX} ${vY}`;
-
-                    const vPath = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-                    vPath.setAttribute('d', villagePathD);
-                    vPath.setAttribute('stroke', p.company.color);
-                    vPath.setAttribute('stroke-width', '0.08');
-                    vPath.setAttribute('stroke-dasharray', '0.1, 0.1');
-                    vPath.setAttribute('fill', 'none');
-                    vPath.setAttribute('opacity', '0.65');
-                    svg.appendChild(vPath);
-                }
-            });
-        });
-    },
 
     renderConstructions: function() {
         document.querySelectorAll('.construction-marker').forEach(el => el.remove());
@@ -338,7 +293,7 @@ const RENDERER = window.RENDERER = {
 
             this.mapDiv.appendChild(marker);
         });
-        this.updatePlayerLines();
+        window.TRANSMISSION.updateLines();
     },
 
     playMoveAnimation: function(startC, startR, endC, endR, animName, onComplete) {
@@ -387,7 +342,7 @@ const RENDERER = window.RENDERER = {
 
     initGrid: function() {
         if (!this.mapDiv) return;
-        this.mapDiv.innerHTML = '';
+        document.querySelectorAll('#map .grid-cell').forEach(el => el.remove());
         
         let cellWidth = 400 / window.MAP.cols;
         let cellHeight = 240 / window.MAP.rows;
@@ -696,9 +651,7 @@ const RENDERER = window.RENDERER = {
         let infHtml = '';
         window.STATE.players.forEach(p => {
             const inf = village.influences[p.index] || 0;
-            if (inf > 0) {
-                infHtml += `<div style="color:${p.company.color}">${p.company.name}: ${inf}%</div>`;
-            }
+            infHtml += `<div style="color:${p.company.color}">${p.company.name}: ${inf}%</div>`;
         });
         if (infHtml === '') infHtml = '無公司進駐';
         document.getElementById('vp-influences').innerHTML = infHtml;
@@ -747,7 +700,7 @@ const RENDERER = window.RENDERER = {
                 let netProfitText = netProfit >= 0 ? `+${netProfit}` : `${netProfit}`;
                 let netColor = netProfit >= 0 ? '#00ff00' : '#ff4d4d';
 
-                html += `<tr style="${borderStyle} cursor:pointer;" onclick="event.stopPropagation(); window.RENDERER.centerOnHQIndex(${p.index});">
+                html += `<tr style="${borderStyle} cursor:pointer;" onclick="event.stopPropagation(); window.RENDERER.showPlayerDetails(${p.index});">
                     <td style="padding:0.3vw; color:${p.company.color}; display:flex; align-items:center; gap:0.2vw; white-space:nowrap;">
                         <img src="${p.company.logo}" style="width:1vw; height:1vw; object-fit:contain;">
                         ${p.company.name}
@@ -780,15 +733,48 @@ const RENDERER = window.RENDERER = {
         let solarCount = (p.buildings || []).filter(b => b.type === 'solar_horiz' || b.type === 'solar_vert').length;
         let windCount = (p.buildings || []).filter(b => b.type === 'wind_onshore').length;
         let offshoreCount = (p.buildings || []).filter(b => b.type === 'wind_offshore').length;
+        let incineratorCount = (p.buildings || []).filter(b => b.type === 'incinerator').length;
+        let poleCount = (p.buildings || []).filter(b => b.type === 'pole').length;
+        let towerCount = (p.buildings || []).filter(b => b.type === 'tower').length;
 
-        let solarIncome = solarCount * 300;
-        let windIncome = windCount * 450;
-        let offshoreIncome = offshoreCount * 900;
+        // Weather multipliers
+        let wSolar = 1.0;
+        let wWind = 1.0;
+        let wOffshore = 1.0;
+
+        let wType = window.STATE.weather || 'sun';
+        if (wType === 'sun') {
+            wSolar = 1.5;
+            wWind = 0.8;
+            wOffshore = 0.9;
+        } else if (wType === 'heavy_rain') {
+            wSolar = 0.2;
+            wWind = 1.2;
+            wOffshore = 1.3;
+        } else if (wType === 'storm' || wType === 'typhoon') {
+            wSolar = 0.0;
+            wWind = 0.0;
+            wOffshore = 0.0;
+        }
 
         let facH = p.facilityHealth !== undefined ? p.facilityHealth : 100;
         let hqH = p.hqHealth !== undefined ? p.hqHealth : 100;
+        let healthFactor = facH / 100;
 
-        let generationIncome = Math.round((solarIncome + windIncome + offshoreIncome) * (facH / 100));
+        // Taipower FIT calculations (Capacity * WeatherFactor * FITRate * ScaleFactor * Health)
+        let solarIncome = Math.round(solarCount * 100 * wSolar * 4.5 * 0.5 * healthFactor);
+        let windIncome = Math.round(windCount * 200 * wWind * 2.8 * 0.5 * healthFactor);
+        let offshoreIncome = Math.round(offshoreCount * 500 * wOffshore * 5.5 * 0.5 * healthFactor);
+        let incineratorIncome = Math.round(incineratorCount * 600 * healthFactor);
+
+        let grossIncome = solarIncome + windIncome + offshoreIncome + incineratorIncome;
+
+        // Transmission Cost
+        let transCost = window.TRANSMISSION.calculateCost(p, grossIncome);
+        let transCostRate = transCost.rate;
+        let transCostExpense = transCost.expense;
+        let generationIncome = grossIncome - transCostExpense;
+
         let maintenanceExpense = Math.round(200 + (100 - hqH) * 4 + (p.buildings || []).length * 10);
         let net = generationIncome - maintenanceExpense;
 
@@ -796,6 +782,10 @@ const RENDERER = window.RENDERER = {
             solarIncome,
             windIncome,
             offshoreIncome,
+            incineratorIncome,
+            grossIncome,
+            transCostRate,
+            transCostExpense,
             generationIncome,
             maintenanceExpense,
             net
@@ -822,8 +812,9 @@ const RENDERER = window.RENDERER = {
         const finance = this.calculateFinance(p);
 
         const financeDetails = `
-            💸 總資產：<span style="color:#ffcc00; font-weight:bold;">${p.money} G</span><br>
-            ⚡ 設備發電收益：<span style="color:#00ff00;">+${finance.generationIncome} G</span> (光電:${finance.solarIncome} | 陸風:${finance.windIncome} | 離岸風:${finance.offshoreIncome})<br>
+            💸 總資金：<span style="color:#ffcc00; font-weight:bold;">${p.money} G</span><br>
+            ⚡ 發電毛收益：<span style="color:#00ff00;">+${finance.grossIncome} G</span> (光電:${finance.solarIncome} | 陸風:${finance.windIncome} | 離風:${finance.offshoreIncome} | 焚化:${finance.incineratorIncome})<br>
+            ⚡ 輸電/賣電成本：<span style="color:#ff4d4d;">-${finance.transCostExpense} G</span> (費率:${(finance.transCostRate * 100).toFixed(0)}%)<br>
             🔧 營運與維運支出：<span style="color:#ff4d4d;">-${finance.maintenanceExpense} G</span> (基礎開銷與耐久度折損)<br>
             📈 每月淨盈餘：<span style="font-weight:bold; color:${finance.net >= 0 ? '#00ff00' : '#ff4d4d'}">${finance.net >= 0 ? '+' : ''}${finance.net} G</span>
         `;
@@ -868,6 +859,8 @@ const RENDERER = window.RENDERER = {
             { label: '光電', value: finance.solarIncome, color: '#ffe066' },
             { label: '陸風', value: finance.windIncome, color: '#8fd3ff' },
             { label: '離風', value: finance.offshoreIncome, color: '#66ffd9' },
+            { label: '焚化', value: finance.incineratorIncome, color: '#ff6666' },
+            { label: '輸電', value: finance.transCostExpense, color: '#e066ff' },
             { label: '運維', value: finance.maintenanceExpense, color: '#ff9966' }
         ].filter(item => item.value > 0);
 

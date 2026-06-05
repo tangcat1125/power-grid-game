@@ -35,11 +35,48 @@ const STATE = window.STATE = {
 const MAP = window.MAP = {
     cols: 40,
     rows: 24,
-    grid: []
+    grid: [],
+    
+    isSeaCell: function(c, r) {
+        if (r < 0 || r >= 24 || c < 0 || c >= 40) return false;
+        let maxSeaCol = 10;
+        if (r >= 0 && r <= 14) maxSeaCol = 10;
+        else if (r >= 15 && r <= 17) maxSeaCol = 9;
+        else if (r === 18) maxSeaCol = 8;
+        else if (r === 19) maxSeaCol = 7;
+        else if (r === 20 || r === 21) maxSeaCol = 6;
+        else if (r === 22) maxSeaCol = 5;
+        else if (r === 23) maxSeaCol = 3;
+        
+        return c <= maxSeaCol;
+    },
+    
+    isAreaSea: function(c, r, w, h) {
+        for (let dr = 0; dr < h; dr++) {
+            for (let dc = 0; dc < w; dc++) {
+                if (!this.isSeaCell(c + dc, r + dr)) {
+                    return false;
+                }
+            }
+        }
+        return true;
+    },
+    
+    isAreaLand: function(c, r, w, h) {
+        for (let dr = 0; dr < h; dr++) {
+            for (let dc = 0; dc < w; dc++) {
+                if (this.isSeaCell(c + dc, r + dr)) {
+                    return false;
+                }
+            }
+        }
+        return true;
+    }
 };
 
 window.initPlayers = function initPlayers(playerConfigs) {
     STATE.players = playerConfigs.map((cfg, index) => ({
+        id: cfg.companyId,
         index: index,
         isAI: cfg.isAI,
         company: STATE.companies.find(c => c.id === cfg.companyId) || STATE.companies[0],

@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>16-bit 台灣綠電生存戰</title>
+    <title>16-bit 台灣綠能生存戰</title>
     <!-- Cache busting to ensure latest styles load -->
     <link rel="stylesheet" href="src/css/styles.css?v=2">
 </head>
@@ -23,11 +23,13 @@
         <div id="build-menu">
             <h3>選擇建設項目</h3>
             <button class="action-btn" id="btn-build-substation">⚡ 變電所</button>
-            <button class="action-btn" id="btn-build-pole">🗼 高壓電塔</button>
+            <button class="action-btn" id="btn-build-pole">🔌 電線桿</button>
+            <button class="action-btn" id="btn-build-tower">🗼 高壓電塔 (限兩座)</button>
             <button class="action-btn" id="btn-build-solar-horiz">☀️ 光電系統 (橫向)</button>
             <button class="action-btn" id="btn-build-solar-vert">☀️ 光電系統 (直向)</button>
             <button class="action-btn" id="btn-build-wind-onshore">🌬️ 陸域風電</button>
             <button class="action-btn" id="btn-build-wind-offshore">🌊 離岸風電</button>
+            <button class="action-btn" id="btn-build-incinerator">🔥 綠能垃圾焚化系統</button>
             <button class="action-btn" id="btn-build-cancel">取消</button>
         </div>
 
@@ -154,6 +156,7 @@
 
     <!-- Load Scripts in dependency order (No ES modules for file:// compatibility) -->
     <script src="src/js/state.js?v=4"></script>
+    <script src="src/js/grid/grid.js?v=4"></script>
     <script src="src/js/cards.js?v=4"></script>
     <script src="src/js/engine.js?v=4"></script>
     <script src="src/js/renderer.js?v=4"></script>

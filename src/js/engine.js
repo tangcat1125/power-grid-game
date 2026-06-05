@@ -61,27 +61,76 @@ const ENGINE = window.ENGINE = {
             } else if (card.type === 'pr') {
                 const village = window.STATE.villages.find(v => v.id === action.targetId);
                 if (village) {
-                    village.support = Math.min(100, village.support + 10);
+                    // Fix bug: village uses greenSupport, not support
+                    village.greenSupport = Math.min(100, village.greenSupport + 10);
                     village.influences[player.index] += 10;
                 }
             } else if (card.type === 'atk') {
                 const targetP = window.STATE.players[action.targetId];
+                
+                // 1. Attacker's expenditure increases (launch cost of 800G)
+                player.money = Math.max(0, player.money - 800);
+                
+                // 2. Attacker self-trust penalty (dirty tactics reduce trust by 8 points in all villages)
+                window.STATE.villages.forEach(v => {
+                    v.influences[player.index] = Math.max(0, v.influences[player.index] - 8);
+                    v.greenSupport = Math.max(0, v.greenSupport - 2);
+                });
+
                 if (targetP) {
                     const hasDef = targetP.activeCards.some(a => a.card.type === 'def');
                     if (hasDef) {
                         const defIdx = targetP.activeCards.findIndex(a => a.card.type === 'def');
                         targetP.discard.push(targetP.activeCards.splice(defIdx, 1)[0].card);
+                        
+                        alert(`【${player.company.name}】發動【${card.name}】（花費 800G，我方村落支持度下降 8%），但被【${targetP.company.name}】的防禦卡成功抵銷！`);
                     } else {
                         // Play attack animation on targeted player's HQ
                         window.RENDERER.spawnAttackEffect(card.id, targetP);
                         
+                        // 3. Target's money or construction penalties
+                        let penaltyDetail = "";
                         if (card.id === 'atk_protest') {
                             targetP.money = Math.max(0, targetP.money - 1000);
+                            penaltyDetail = "資金損失 1000G";
                         } else if (card.id === 'atk_gang') {
                             targetP.money = Math.max(0, targetP.money - 1500);
+                            penaltyDetail = "資金損失 1500G";
                         } else if (card.id === 'pen_env') {
                             targetP.money = Math.max(0, targetP.money - 1200);
+                            penaltyDetail = "資金遭罰款 1200G";
+                        } else if (card.id === 'pen_boycott') {
+                            // Interrupt latest construction
+                            let pConsts = window.STATE.constructions.filter(c => c.playerId === targetP.id && c.type !== 'hq');
+                            if (pConsts.length > 0) {
+                                let latest = pConsts[pConsts.length - 1];
+                                window.STATE.constructions = window.STATE.constructions.filter(c => c.id !== latest.id);
+                                penaltyDetail = `最新在建工程【${latest.type}】被強制拆除中斷`;
+                            } else {
+                                penaltyDetail = "因無在建工程，未造成實質工程中斷";
+                            }
+                        } else if (card.id === 'atk_rumor') {
+                            penaltyDetail = "流言肆虐，切斷村落支持度";
                         }
+                        
+                        // 4. Target player's village trust decreases rapidly
+                        // Waste-to-energy incinerator has high controversy, causing more severe trust/influence drops when attacked.
+                        const incineratorCount = (targetP.buildings || []).filter(b => b.type === 'incinerator').length;
+                        let influenceLoss = 15;
+                        let supportLoss = 3;
+                        let extraMsg = "";
+                        if (incineratorCount > 0) {
+                            influenceLoss = 15 + incineratorCount * 10;
+                            supportLoss = 3 + incineratorCount * 2;
+                            extraMsg = `\n⚠️ 由於【${targetP.company.name}】建有爭議性的綠能垃圾焚化系統，地方輿論反彈更為劇烈，信譽減損加劇！`;
+                        }
+
+                        window.STATE.villages.forEach(v => {
+                            v.influences[targetP.index] = Math.max(0, v.influences[targetP.index] - influenceLoss);
+                            v.greenSupport = Math.max(0, v.greenSupport - supportLoss);
+                        });
+
+                        alert(`【${player.company.name}】發動【${card.name}】（花費 800G，我方村落支持度下降 8%）！\n【${targetP.company.name}】防禦失敗：${penaltyDetail}，且在所有村落的支持度與信任度大跌 ${influenceLoss}%！${extraMsg}`);
                     }
                 }
             }
@@ -98,7 +147,7 @@ const ENGINE = window.ENGINE = {
                     if (c.turnsLeft <= 0) {
                         // Finished!
                         if (!player.buildings) player.buildings = [];
-                        player.buildings.push({ c: c.c, r: c.r, type: c.type });
+                        player.buildings.push({ c: c.c, r: c.r, type: c.type, w: c.w, h: c.h });
                         if (c.type === 'hq') {
                             player.hq = { c: c.c, r: c.r }; // keep a direct ref
                         }
@@ -187,6 +236,45 @@ const ENGINE = window.ENGINE = {
                 }
             }
             p.hqHealth = Math.max(0, p.hqHealth - 2);
+        });
+
+        // Proximity-based trust/influence updates
+        window.STATE.villages.forEach(v => {
+            const vCenterX = v.c + v.w / 2;
+            const vCenterY = v.r + v.h / 2;
+            
+            window.STATE.players.forEach(p => {
+                let minDistance = Infinity;
+                const buildings = p.buildings || [];
+                
+                buildings.forEach(b => {
+                    let bW = b.w || (b.type === 'pole' ? 1 : (b.type === 'solar_horiz' ? 2 : (b.type === 'solar_vert' ? 1 : 2)));
+                    let bH = b.h || (b.type === 'pole' ? 1 : (b.type === 'solar_horiz' ? 1 : (b.type === 'solar_vert' ? 2 : 2)));
+                    const bCenterX = b.c + bW / 2;
+                    const bCenterY = b.r + bH / 2;
+                    
+                    const dist = Math.abs(bCenterX - vCenterX) + Math.abs(bCenterY - vCenterY);
+                    if (dist < minDistance) {
+                        minDistance = dist;
+                    }
+                });
+                
+                if (minDistance !== Infinity) {
+                    let boost = 0;
+                    if (minDistance <= 4) {
+                        boost = 5;
+                    } else if (minDistance <= 8) {
+                        boost = 3;
+                    } else if (minDistance <= 12) {
+                        boost = 1;
+                    }
+                    
+                    if (boost > 0) {
+                        if (!v.influences) v.influences = [0,0,0,0,0,0];
+                        v.influences[p.index] = Math.min(100, (v.influences[p.index] || 0) + boost);
+                    }
+                }
+            });
         });
 
         // Event Card drawing

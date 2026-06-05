@@ -1,7 +1,7 @@
 const LOBBY_SYSTEM = window.LOBBY_SYSTEM = {
     containerId: 'lobby-container',
     options: {
-        title: '16-bit 台灣綠電生存戰',
+        title: '16-bit 台灣綠能生存戰',
         bgImage: 'assets/backgrounds/start-screen.png',
         maxPlayers: 6,
         companies: [
@@ -54,7 +54,7 @@ const LOBBY_SYSTEM = window.LOBBY_SYSTEM = {
             const link = document.createElement('link');
             link.id = 'lobby-styles';
             link.rel = 'stylesheet';
-            link.href = 'src/lobby/lobby.css?v=5';
+            link.href = 'src/lobby/lobby.css?v=6';
             document.head.appendChild(link);
         }
 

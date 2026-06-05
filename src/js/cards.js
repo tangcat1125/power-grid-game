@@ -15,6 +15,7 @@ const ACTION_CARDS = window.ACTION_CARDS = [
     { id: 'def_patrol', name: '巡守隊協防', type: 'def', img: 'cards/defense/defense_patrol_alliance.png', desc: '抵銷一次攻擊，治安上升', count: 2 },
     { id: 'def_fire', name: '消防演練', type: 'def', img: 'cards/defense/defense_firefighter.png', desc: '保護設施免受人為破壞', count: 2 },
     { id: 'def_law', name: '法務清淤', type: 'def', img: 'cards/defense/defense_cleaning_company.png', desc: '抵銷流言與環保檢舉', count: 1 },
+    { id: 'def_boycott', name: '抵制卡', type: 'def', img: 'cards/defense/defense_boycott.png', desc: '澄清聲明，抵制輿論流言', count: 3 },
 
     { id: 'buff_green', name: '綠能補助', type: 'buff', img: 'cards/subsidy/subsidy_green_energy.png', desc: '立即獲得 2000G 補助款', count: 4 },
     { id: 'buff_smart', name: '智慧電網', type: 'buff', img: 'cards/subsidy/subsidy_smart_grid.png', desc: '每回合額外電力收益', count: 3 },

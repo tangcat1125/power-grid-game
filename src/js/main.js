@@ -136,69 +136,77 @@ window.checkAITurn = function() {
         }
 
         // 4. AI Construction: If turnCount >= 1, build facilities occasionally
-        if (window.STATE.turnCount >= 1 && player.money >= 2500) {
-            // Try to find a free spot near HQ (within 3 grids radius)
-            let foundSpot = null;
-            for (let dc = -3; dc <= 3 && !foundSpot; dc++) {
-                for (let dr = -3; dr <= 3 && !foundSpot; dr++) {
-                    let checkC = player.hq.c + dc;
-                    let checkR = player.hq.r + dr;
-                    
-                    if (checkC < 0 || checkC + 1 >= window.MAP.cols || checkR < 0 || checkR + 1 >= window.MAP.rows) continue;
-                    
-                    let occupied = window.STATE.players.some(p => p.hq && p.hq.c === checkC && p.hq.r === checkR);
-                    if (!occupied) occupied = window.STATE.players.some(p => p.buildings && p.buildings.some(b => b.c === checkC && b.r === checkR));
-                    if (!occupied) occupied = window.STATE.constructions.some(constObj => constObj.c === checkC && constObj.r === checkR);
-                    if (!occupied) {
-                        occupied = window.STATE.villages.some(v => {
-                            return (checkC >= v.c && checkC < v.c + v.w && checkR >= v.r && checkR < v.r + v.h) ||
-                                   (checkC + 1 >= v.c && checkC + 1 < v.c + v.w && checkR + 1 >= v.r && checkR + 1 < v.r + v.h);
-                        });
+        if (window.STATE.turnCount >= 1 && player.money >= 1000) {
+            let choices = [];
+            choices.push({ type: 'pole', w: 1, h: 1, cost: 200, isSea: false });
+            choices.push({ type: 'substation', w: 2, h: 2, cost: 1000, isSea: false });
+            choices.push({ type: 'solar_horiz', w: 2, h: 1, cost: 1500, isSea: false });
+            choices.push({ type: 'solar_vert', w: 1, h: 2, cost: 1500, isSea: false });
+            choices.push({ type: 'wind_onshore', w: 2, h: 2, cost: 2000, isSea: false });
+            
+            const builtTowers = (player.buildings || []).filter(b => b.type === 'tower').length;
+            const constTowers = (window.STATE.constructions || []).filter(c => c.playerId === player.id && c.type === 'tower').length;
+            if (builtTowers + constTowers < 2) {
+                choices.push({ type: 'tower', w: 2, h: 2, cost: 1200, isSea: false });
+            }
+            
+            choices.push({ type: 'wind_offshore', w: 2, h: 2, cost: 4000, isSea: true });
+            choices.push({ type: 'incinerator', w: 2, h: 2, cost: 3500, isSea: false });
+            choices = choices.filter(opt => player.money >= opt.cost);
+            
+            if (choices.length > 0) {
+                choices.sort(() => Math.random() - 0.5);
+                for (let option of choices) {
+                    let foundSpot = null;
+                    for (let dc = -4; dc <= 4 && !foundSpot; dc++) {
+                        for (let dr = -4; dr <= 4 && !foundSpot; dr++) {
+                            let checkC = player.hq.c + dc;
+                            let checkR = player.hq.r + dr;
+                            
+                            if (checkC < 0 || checkC + option.w > window.MAP.cols || checkR < 0 || checkR + option.h > window.MAP.rows) continue;
+                            
+                            const isSeaSpot = window.MAP.isAreaSea(checkC, checkR, option.w, option.h);
+                            const isLandSpot = window.MAP.isAreaLand(checkC, checkR, option.w, option.h);
+                            
+                            if (option.isSea) {
+                                if (!isSeaSpot) continue;
+                            } else {
+                                if (!isLandSpot) continue;
+                            }
+                            
+                            let occupied = window.TRANSMISSION.isAreaOccupied(checkC, checkR, option.w, option.h);
+                            if (!occupied) {
+                                foundSpot = { c: checkC, r: checkR };
+                            }
+                        }
                     }
                     
-                    if (!occupied) {
-                        foundSpot = { c: checkC, r: checkR };
+                    if (foundSpot) {
+                        player.money -= option.cost;
+                        let chosenAnim = 'crew_yellow_substation_work';
+                        if (option.type === 'pole') chosenAnim = 'crew_yellow_line_repair';
+                        if (option.type === 'wind_offshore') chosenAnim = 'offshore_foreign_team';
+                        
+                        window.STATE.constructions.push({
+                            id: 'const_' + Math.random().toString(36).substr(2, 9),
+                            type: option.type,
+                            animType: chosenAnim,
+                            playerId: player.id,
+                            companyId: player.company.id,
+                            c: foundSpot.c,
+                            r: foundSpot.r,
+                            w: option.w,
+                            h: option.h,
+                            turnsLeft: 2,
+                            hideForAnim: false
+                        });
+                        
+                        console.log(`AI [${player.company.name}] built ${option.type} at (${foundSpot.c}, ${foundSpot.r})`);
+                        break;
                     }
                 }
             }
-            
-            if (foundSpot) {
-                const isSeaSpot = (foundSpot.c <= 12);
-                let buildType = 'solar_horiz';
-                let cost = 1500;
-                
-                if (isSeaSpot) {
-                    buildType = 'wind_offshore';
-                    cost = 4000;
-                } else {
-                    if (Math.random() < 0.5) {
-                        buildType = 'wind_onshore';
-                        cost = 2000;
-                    }
-                }
-                
-                if (player.money >= cost) {
-                    player.money -= cost;
-                    let chosenAnim = (buildType === 'wind_offshore') ? 'offshore_foreign_team' : 'crew_yellow_substation_work';
-                    
-                    window.STATE.constructions.push({
-                        id: 'const_' + Math.random().toString(36).substr(2, 9),
-                        type: buildType,
-                        animType: chosenAnim,
-                        playerId: player.id,
-                        companyId: player.company.id,
-                        c: foundSpot.c,
-                        r: foundSpot.r,
-                        w: 2,
-                        h: 2,
-                        turnsLeft: 2,
-                        hideForAnim: false
-                      });
-                      
-                      console.log(`AI [${player.company.name}] built ${buildType} at (${foundSpot.c}, ${foundSpot.r})`);
-                  }
-              }
-          }
+        }
 
           // Update renderer
           window.RENDERER.updateHUD(player);
