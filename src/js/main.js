@@ -65,22 +65,45 @@ window.checkAITurn = function() {
     const player = window.STATE.players[window.STATE.currentPlayerIndex];
     if (!player.isAI) return;
 
+    const delay = 2000 / (window.STATE.speedFactor || 1);
     setTimeout(() => {
         console.log(`AI [${player.company.name}] is starting turn...`);
         
         // 1. HQ Setup Phase: If AI has no HQ and is not building one, build HQ
         if (!player.hq && !window.STATE.constructions.some(c => c.playerId === player.id && c.type === 'hq')) {
-            const availableVillages = window.STATE.villages.filter(v => 
-                !window.STATE.players.some(otherP => otherP.hq && otherP.hq.c === v.c && otherP.hq.r === v.r)
-            );
+            const availableVillages = window.STATE.villages.filter(v => {
+                if (window.STATE.players.length < 4) {
+                    return !window.isVillageOccupiedByHQ(v.id, player.id);
+                }
+                return true;
+            });
             if (availableVillages.length > 0) {
                 const choice = availableVillages[Math.floor(Math.random() * availableVillages.length)];
-                // Place HQ at empty spot near the village (e.g. choice.c, choice.r - 2)
-                let hqC = choice.c;
-                let hqR = choice.r - 2;
-                if (hqR < 0) hqR = choice.r + choice.h;
                 
-                window.EVENTS.handleFreeformSetupClick(hqC, hqR, null);
+                // Try to find a valid coordinate near the chosen village for the 2x2 HQ
+                let placed = false;
+                const spots = [
+                    { c: choice.c, r: choice.r - 2 }, // Top
+                    { c: choice.c, r: choice.r + choice.h }, // Bottom
+                    { c: choice.c - 2, r: choice.r }, // Left
+                    { c: choice.c + choice.w, r: choice.r } // Right
+                ];
+                for (let spot of spots) {
+                    if (spot.c >= 0 && spot.c + 1 < window.MAP.cols && spot.r >= 0 && spot.r + 1 < window.MAP.rows) {
+                        if (window.MAP.isAreaLand(spot.c, spot.r, 2, 2) && !window.TRANSMISSION.isAreaOccupied(spot.c, spot.r, 2, 2)) {
+                            window.EVENTS.handleFreeformSetupClick(spot.c, spot.r, null);
+                            placed = true;
+                            break;
+                        }
+                    }
+                }
+                if (!placed) {
+                    // Fallback to original logic if no clean spot found
+                    let hqC = choice.c;
+                    let hqR = choice.r - 2;
+                    if (hqR < 0) hqR = choice.r + choice.h;
+                    window.EVENTS.handleFreeformSetupClick(hqC, hqR, null);
+                }
             }
             window.EVENTS.endTurn();
             return;
@@ -97,6 +120,8 @@ window.checkAITurn = function() {
             player.money -= 500;
             player.hqHealth = 100;
             player.facilityHealth = 100;
+            if (!player.stats) player.stats = {};
+            player.stats.repairCount = (player.stats.repairCount || 0) + 1;
             console.log(`AI [${player.company.name}] performed repair.`);
             
             // Spawn repair animation at HQ
@@ -119,13 +144,47 @@ window.checkAITurn = function() {
                 if (playedActions < 3) {
                     let targetId = null;
                     if (card.type === 'pr') {
-                        const village = window.STATE.villages[Math.floor(Math.random() * window.STATE.villages.length)];
-                        targetId = village.id;
+                        let targetV = null;
+                        if (card.id === 'pr_offshore_fishery') {
+                            targetV = window.STATE.villages.find(v => v.id === 1); // Oyster Village
+                        } else if (card.id === 'pr_solar_farm') {
+                            targetV = window.STATE.villages.find(v => v.id === 4); // South Village
+                        } else if (card.id === 'pr_medical_subsidy') {
+                            targetV = window.STATE.villages.find(v => v.id === 3); // Mountain Village (high age)
+                        } else if (card.id === 'pr_tower_safety') {
+                            // Find a village where AI has built infrastructure (substation or tower)
+                            let bestVillage = null;
+                            for (let v of window.STATE.villages) {
+                                const vCenterX = v.c + v.w / 2;
+                                const vCenterY = v.r + v.h / 2;
+                                const pBuildings = player.buildings || [];
+                                for (let b of pBuildings) {
+                                    if (b.type === 'substation' || b.type === 'tower') {
+                                        let bW = b.w || 2;
+                                        let bH = b.h || 2;
+                                        const bCenterX = b.c + bW / 2;
+                                        const bCenterY = b.r + bH / 2;
+                                        const dist = Math.abs(bCenterX - vCenterX) + Math.abs(bCenterY - vCenterY);
+                                        if (dist <= 8) {
+                                            bestVillage = v;
+                                            break;
+                                        }
+                                    }
+                                }
+                                if (bestVillage) break;
+                            }
+                            targetV = bestVillage;
+                        }
+                        if (!targetV) {
+                            targetV = window.STATE.villages[Math.floor(Math.random() * window.STATE.villages.length)];
+                        }
+                        targetId = targetV.id;
                     } else if (card.type === 'atk') {
                         const targets = window.STATE.players.filter(p => p.index !== player.index);
                         if (targets.length > 0) {
-                            const targetP = targets[Math.floor(Math.random() * targets.length)];
-                            targetId = targetP.index;
+                            // Sort by money descending to target the richest/strongest player
+                            targets.sort((a, b) => (b.money || 0) - (a.money || 0));
+                            targetId = targets[0].index;
                         }
                     }
                     
@@ -137,21 +196,38 @@ window.checkAITurn = function() {
 
         // 4. AI Construction: If turnCount >= 1, build facilities occasionally
         if (window.STATE.turnCount >= 1 && player.money >= 1000) {
+            let activeLandConsts = (window.STATE.constructions || []).filter(c => c.companyId === player.company.id && c.type !== 'wind_offshore').length;
+            let availableLandCrews = (1 + (player.localCrews || 0)) - activeLandConsts;
+
+            // AI hiring logic if no crews are available and has budget
+            if (availableLandCrews <= 0 && (player.localCrews || 0) < 2 && player.money >= 1500) {
+                player.money -= 500;
+                player.localCrews = (player.localCrews || 0) + 1;
+                availableLandCrews++;
+                console.log(`AI [${player.company.name}] hired a local crew. Total: ${player.localCrews}`);
+            }
+
             let choices = [];
-            choices.push({ type: 'pole', w: 1, h: 1, cost: 200, isSea: false });
-            choices.push({ type: 'substation', w: 2, h: 2, cost: 1000, isSea: false });
-            choices.push({ type: 'solar_horiz', w: 2, h: 1, cost: 1500, isSea: false });
-            choices.push({ type: 'solar_vert', w: 1, h: 2, cost: 1500, isSea: false });
-            choices.push({ type: 'wind_onshore', w: 2, h: 2, cost: 2000, isSea: false });
             
-            const builtTowers = (player.buildings || []).filter(b => b.type === 'tower').length;
-            const constTowers = (window.STATE.constructions || []).filter(c => c.playerId === player.id && c.type === 'tower').length;
-            if (builtTowers + constTowers < 2) {
-                choices.push({ type: 'tower', w: 2, h: 2, cost: 1200, isSea: false });
+            // Only add land choices if land crews are available
+            if (availableLandCrews > 0) {
+                choices.push({ type: 'pole', w: 1, h: 1, cost: 200, isSea: false });
+                choices.push({ type: 'substation', w: 2, h: 2, cost: 1000, isSea: false });
+                choices.push({ type: 'solar_horiz', w: 2, h: 1, cost: 1500, isSea: false });
+                choices.push({ type: 'solar_vert', w: 1, h: 2, cost: 1500, isSea: false });
+                choices.push({ type: 'wind_onshore', w: 2, h: 2, cost: 2000, isSea: false });
+                
+                const builtTowers = (player.buildings || []).filter(b => b.type === 'tower').length;
+                const constTowers = (window.STATE.constructions || []).filter(c => c.playerId === player.id && c.type === 'tower').length;
+                if (builtTowers + constTowers < 2) {
+                    choices.push({ type: 'tower', w: 2, h: 2, cost: 1200, isSea: false });
+                }
+                
+                choices.push({ type: 'incinerator', w: 2, h: 2, cost: 3500, isSea: false });
             }
             
-            choices.push({ type: 'wind_offshore', w: 2, h: 2, cost: 4000, isSea: true });
-            choices.push({ type: 'incinerator', w: 2, h: 2, cost: 3500, isSea: false });
+            // Offshore wind requires foreign crew, cost is 4000G + 1000G = 5000G
+            choices.push({ type: 'wind_offshore', w: 2, h: 2, cost: 5000, isSea: true });
             choices = choices.filter(opt => player.money >= opt.cost);
             
             if (choices.length > 0) {
@@ -185,7 +261,10 @@ window.checkAITurn = function() {
                         player.money -= option.cost;
                         let chosenAnim = 'crew_yellow_substation_work';
                         if (option.type === 'pole') chosenAnim = 'crew_yellow_line_repair';
-                        if (option.type === 'wind_offshore') chosenAnim = 'offshore_foreign_team';
+                        if (option.type === 'wind_offshore') {
+                            chosenAnim = 'offshore_foreign_team';
+                            player.foreignCrews = (player.foreignCrews || 0) + 1;
+                        }
                         
                         window.STATE.constructions.push({
                             id: 'const_' + Math.random().toString(36).substr(2, 9),
@@ -215,5 +294,5 @@ window.checkAITurn = function() {
           
           // 5. End Turn
           window.EVENTS.endTurn();
-      }, 2000);
+      }, delay);
   };

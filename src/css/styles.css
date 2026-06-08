@@ -180,35 +180,424 @@ body, html {
     animation-iteration-count: infinite;
 }
 
-/* Endgame Modal */
+/* Endgame Modal - Glassmorphism style, responsive size */
 #endgame-modal {
     position: fixed;
     top: 50%; left: 50%;
     transform: translate(-50%, -50%);
-    background: rgba(0, 0, 0, 0.95);
-    border: 0.4vw solid gold;
-    padding: 2vw;
+    background: rgba(10, 22, 43, 0.96);
+    border: 0.35rem solid gold;
+    padding: 1.5rem;
     color: white;
-    text-align: center;
-    z-index: 2000;
+    z-index: 2500;
     display: none;
-    width: 40vw;
-    border-radius: 1vw;
-    box-shadow: 0 0 3vw gold;
+    width: min(90vw, 65rem);
+    height: 85vh;
+    border-radius: 0.8rem;
+    box-shadow: 0 0 30px rgba(255, 215, 0, 0.4);
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    font-family: "Noto Sans TC", sans-serif;
 }
-#endgame-modal h1 { color: gold; font-size: 3vw; margin-top: 0; }
-#endgame-modal p { font-size: 1.5vw; line-height: 1.5; }
+#endgame-modal-header {
+    text-align: center;
+    margin-bottom: 0.8rem;
+    flex-shrink: 0;
+}
+#endgame-modal-header h1 {
+    color: gold;
+    font-size: 2.2rem;
+    margin: 0;
+    text-shadow: 0 0 10px rgba(255, 215, 0, 0.3);
+}
+
+/* Endgame Tab Navigation */
+#endgame-tabs {
+    display: flex;
+    gap: 0.5rem;
+    border-bottom: 2px solid #3d4a65;
+    padding-bottom: 0.5rem;
+    margin-bottom: 1rem;
+    flex-shrink: 0;
+}
+.endgame-tab-btn {
+    background: rgba(255, 255, 255, 0.05);
+    border: 1.5px solid #4a5975;
+    color: #cbd5e1;
+    padding: 0.6rem 1.4rem;
+    font-size: 1rem;
+    font-weight: bold;
+    cursor: pointer;
+    border-radius: 4px;
+    transition: all 0.2s ease;
+}
+.endgame-tab-btn:hover {
+    background: rgba(255, 255, 255, 0.12);
+    color: #fff;
+    border-color: #64748b;
+}
+.endgame-tab-btn.active {
+    background: #ffd700;
+    color: #0b1329;
+    border-color: #ffd700;
+    box-shadow: 0 0 8px rgba(255, 215, 0, 0.4);
+}
+
+/* Endgame Panels Box */
+#endgame-panels {
+    flex: 1;
+    overflow-y: auto;
+    min-height: 0;
+    padding-right: 0.2rem;
+}
+.endgame-panel {
+    display: none;
+    height: 100%;
+}
+.endgame-panel.active {
+    display: block;
+}
+
+/* Rankings Panel Styling */
+#eg-panel-rankings {
+    text-align: center;
+}
+#rankings-table th {
+    padding: 0.8rem;
+    background: rgba(0, 255, 204, 0.08);
+}
+#rankings-table td {
+    padding: 0.8rem;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+    font-size: 1.1rem;
+}
+
+/* Analysis Layout */
+.analysis-grid {
+    display: grid;
+    grid-template-columns: 1.2fr 1fr;
+    gap: 1.5rem;
+    align-items: start;
+}
+.analysis-scores {
+    background: rgba(255, 255, 255, 0.03);
+    padding: 1rem;
+    border-radius: 6px;
+    border: 1px solid rgba(255, 255, 255, 0.05);
+}
+.curriculum-bar-item {
+    margin-bottom: 0.9rem;
+}
+.curriculum-bar-label-row {
+    display: flex;
+    justify-content: space-between;
+    font-size: 0.9rem;
+    color: #e2e8f0;
+    margin-bottom: 0.3rem;
+    font-weight: bold;
+}
+.curriculum-bar-bg {
+    width: 100%;
+    height: 1.1rem;
+    background: #0f172a;
+    border: 1px solid #475569;
+    border-radius: 0.55rem;
+    overflow: hidden;
+    position: relative;
+    box-shadow: inset 0 2px 4px rgba(0,0,0,0.6);
+}
+.curriculum-bar-fill {
+    height: 100%;
+    width: 0%;
+    border-radius: 0.55rem;
+    transition: width 1s cubic-bezier(0.1, 0.8, 0.3, 1);
+    box-shadow: inset 0 -2px 4px rgba(0,0,0,0.3);
+}
+.fill-social { background: linear-gradient(90deg, #10b981, #34d399); }
+.fill-sustain { background: linear-gradient(90deg, #06b6d4, #22d3ee); }
+.fill-risk { background: linear-gradient(90deg, #f59e0b, #fbbf24); }
+.fill-info { background: linear-gradient(90deg, #a855f7, #c084fc); }
+.fill-public { background: linear-gradient(90deg, #3b82f6, #60a5fa); }
+
+.analysis-indicators {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+}
+
+/* Certificate Preview Frame */
+#cert-view-container {
+    width: 100%;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+}
+
+/* Printable Certificate Template Layout */
+.certificate-layout {
+    width: 100%;
+    max-width: 620px;
+    height: 420px;
+    background-color: #fdfaf2;
+    background-image: radial-gradient(#f3ebd4 1.5px, transparent 0), radial-gradient(#f3ebd4 1.5px, transparent 0);
+    background-size: 10px 10px;
+    background-position: 0 0, 5px 5px;
+    border: 8px double #d4af37;
+    border-radius: 4px;
+    padding: 1.5rem;
+    color: #111;
+    font-family: "Noto Serif TC", Georgia, serif;
+    position: relative;
+    box-sizing: border-box;
+    box-shadow: 0 10px 25px rgba(0, 0, 0, 0.6);
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+}
+.cert-border-inner {
+    border: 2px solid rgba(212, 175, 55, 0.5);
+    height: 100%;
+    width: 100%;
+    padding: 1rem;
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+}
+.cert-header {
+    font-size: 1rem;
+    letter-spacing: 0.25em;
+    font-weight: bold;
+    color: #8c7329;
+    text-align: center;
+    border-bottom: 2px solid #d4af37;
+    padding-bottom: 0.15rem;
+    margin: 0 auto 0.4rem auto;
+    width: 85%;
+}
+.cert-title {
+    font-size: 1.75rem;
+    font-weight: 900;
+    color: #0f172a;
+    text-align: center;
+    margin: 0.1rem 0;
+    letter-spacing: 0.15em;
+    text-shadow: 1px 1px 1px rgba(0,0,0,0.1);
+}
+.cert-recipient-row {
+    font-size: 1.05rem;
+    text-align: center;
+    margin: 0.4rem 0;
+    color: #222;
+    font-weight: bold;
+}
+.cert-class-underline, .cert-name-underline {
+    border-bottom: 2px solid #111;
+    padding: 0 0.6rem;
+    color: #b91c1c;
+    font-size: 1.15rem;
+    font-weight: bold;
+}
+.cert-body {
+    font-size: 0.88rem;
+    line-height: 1.5;
+    color: #334155;
+    text-align: justify;
+    margin: 0.3rem 0;
+}
+.cert-company-highlight {
+    color: #1d4ed8;
+    font-weight: bold;
+}
+.cert-highlights {
+    list-style-type: none;
+    padding-left: 0;
+    margin: 0.4rem 0;
+    font-size: 0.82rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.2rem;
+}
+.cert-highlights li {
+    position: relative;
+    padding-left: 1.1rem;
+    color: #475569;
+    text-align: left;
+}
+.cert-highlights li::before {
+    content: "★";
+    position: absolute;
+    left: 0;
+    color: #eab308;
+}
+.cert-honor {
+    font-size: 1.15rem;
+    font-weight: bold;
+    color: #8c7329;
+    text-align: center;
+    margin: 0.4rem 0;
+}
+.cert-honor-title {
+    background: #fef08a;
+    color: #854d0e;
+    padding: 0.15rem 0.8rem;
+    border-radius: 4px;
+    border: 1.5px solid #ca8a04;
+    font-weight: 900;
+}
+.cert-footer {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    margin-top: 0.3rem;
+    font-size: 0.8rem;
+    color: #475569;
+}
+.cert-date {
+    margin-bottom: 0.1rem;
+    font-weight: bold;
+}
+.cert-seal-wrap {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+.cert-seal {
+    width: 3.2rem;
+    height: 3.2rem;
+    background: #dc2626;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #fef08a;
+    font-size: 0.7rem;
+    font-weight: bold;
+    text-align: center;
+    border: 2px dashed #fef08a;
+    box-shadow: 0 0 5px rgba(0,0,0,0.2);
+    transform: rotate(-6deg);
+    padding: 0.2rem;
+    box-sizing: border-box;
+    line-height: 1.2;
+}
+
 .restart-btn {
-    margin-top: 2vw;
-    padding: 1vw 2vw;
-    font-size: 1.5vw;
-    background: #333;
+    padding: 0.8vw 1.5vw;
+    font-size: 1.2vw;
+    background: #1e293b;
     color: white;
-    border: 2px solid white;
+    border: 2px solid #475569;
     cursor: pointer;
     font-family: inherit;
+    border-radius: 6px;
+    transition: all 0.2s;
 }
-.restart-btn:hover { background: #555; }
+.restart-btn:hover {
+    background: #334155;
+    border-color: #ffd700;
+}
+
+/* ==========================================================================
+   Print Overrides: Format for A4 Landscape Printable Certificate
+   ========================================================================== */
+@media print {
+    /* Hide scrollbars and reset layout */
+    body, html {
+        background: #fff !important;
+        color: #000 !important;
+        overflow: visible !important;
+        height: auto !important;
+    }
+    /* Hide the entire game application interface */
+    #game-container > * {
+        display: none !important;
+    }
+    /* Force show the printable area container only */
+    #game-container #certificate-print-area {
+        display: block !important;
+        position: absolute;
+        top: 0;
+        left: 0;
+        width: 297mm;
+        height: 210mm;
+        margin: 0;
+        padding: 0;
+        box-shadow: none !important;
+        border: none !important;
+        background: white !important;
+    }
+    
+    /* Format template specifically for full page landscape A4 printing */
+    #certificate-print-area .certificate-layout {
+        width: 297mm !important;
+        height: 210mm !important;
+        max-width: 100% !important;
+        padding: 18mm !important;
+        box-shadow: none !important;
+        border: 12px double #d4af37 !important;
+        background-color: #fdfaf2 !important;
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+    }
+    #certificate-print-area .cert-border-inner {
+        padding: 8mm !important;
+        border: 3px solid rgba(212, 175, 55, 0.6) !important;
+    }
+    #certificate-print-area .cert-header {
+        font-size: 1.4rem !important;
+        margin-bottom: 10px !important;
+        width: 80% !important;
+    }
+    #certificate-print-area .cert-title {
+        font-size: 2.8rem !important;
+        margin: 15px 0 !important;
+    }
+    #certificate-print-area .cert-recipient-row {
+        font-size: 1.6rem !important;
+        margin: 20px 0 !important;
+    }
+    #certificate-print-area .cert-class-underline, 
+    #certificate-print-area .cert-name-underline {
+        font-size: 1.8rem !important;
+        border-bottom-width: 3px !important;
+    }
+    #certificate-print-area .cert-body {
+        font-size: 1.25rem !important;
+        line-height: 1.6 !important;
+        margin: 15px 0 !important;
+    }
+    #certificate-print-area .cert-highlights {
+        font-size: 1.15rem !important;
+        margin: 15px 0 !important;
+        gap: 10px !important;
+    }
+    #certificate-print-area .cert-highlights li {
+        padding-left: 25px !important;
+    }
+    #certificate-print-area .cert-honor {
+        font-size: 1.7rem !important;
+        margin: 20px 0 !important;
+    }
+    #certificate-print-area .cert-honor-title {
+        padding: 6px 20px !important;
+        border-radius: 6px !important;
+        border-width: 2px !important;
+    }
+    #certificate-print-area .cert-footer {
+        font-size: 1.15rem !important;
+        margin-top: 15px !important;
+    }
+    #certificate-print-area .cert-seal {
+        width: 4.8rem !important;
+        height: 4.8rem !important;
+        font-size: 1rem !important;
+        border-width: 3px !important;
+    }
+}
 
 
 
@@ -683,4 +1072,50 @@ body, html {
     gap: 1vw;
     align-items: center;
     margin-top: 0.8vw;
+}
+
+/* Debug and Simulation Control Panel (Top Right) */
+#top-controls {
+    position: fixed;
+    top: 1vw;
+    right: 1vw;
+    display: flex;
+    gap: 0.8vw;
+    z-index: 2000;
+}
+.control-btn {
+    background: rgba(0, 0, 0, 0.85);
+    border: 0.3vw solid #aaa;
+    border-radius: 0.5vw;
+    padding: 0.5vw 1vw;
+    color: white;
+    font-size: 1.1vw;
+    font-weight: bold;
+    cursor: pointer;
+    font-family: inherit;
+    box-shadow: 0 0 0.8vw rgba(0, 255, 255, 0.3);
+    transition: all 0.2s;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+.control-btn:hover {
+    border-color: #fff;
+    box-shadow: 0 0 1.2vw rgba(0, 255, 255, 0.6);
+    transform: scale(1.05);
+}
+.control-btn:active {
+    transform: scale(0.95);
+}
+#btn-speed-up {
+    color: #00ffcc;
+}
+#btn-force-end {
+    color: #ff3333;
+    border-color: #ff5555;
+    box-shadow: 0 0 0.8vw rgba(255, 50, 50, 0.3);
+}
+#btn-force-end:hover {
+    border-color: #ff9999;
+    box-shadow: 0 0 1.2vw rgba(255, 50, 50, 0.6);
 }

@@ -86,13 +86,13 @@ const TRANSMISSION = window.TRANSMISSION = {
         }
 
         // Helper: draw player colored cable with animated lightning
-        function drawPlayerCable(x1, y1, x2, y2, color) {
+        function drawPlayerCable(x1, y1, x2, y2, color, isDamaged) {
             let midX = (x1 + x2) / 2;
             let pathD = `M ${x1} ${y1} L ${midX} ${y1} L ${midX} ${y2} L ${x2} ${y2}`;
             
             const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
             path.setAttribute('d', pathD);
-            path.setAttribute('stroke', color);
+            path.setAttribute('stroke', isDamaged ? '#888888' : color);
             path.setAttribute('stroke-width', '0.14');
             path.setAttribute('fill', 'none');
             path.setAttribute('opacity', '0.85');
@@ -100,20 +100,22 @@ const TRANSMISSION = window.TRANSMISSION = {
             path.setAttribute('stroke-linejoin', 'round');
             svg.appendChild(path);
 
-            const animText = document.createElementNS('http://www.w3.org/2000/svg', 'text');
-            animText.setAttribute('fill', color);
-            animText.setAttribute('font-size', '0.8');
-            animText.setAttribute('font-weight', 'bold');
-            animText.setAttribute('text-anchor', 'middle');
-            animText.setAttribute('dominant-baseline', 'middle');
-            animText.textContent = '⚡';
+            if (!isDamaged) {
+                const animText = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+                animText.setAttribute('fill', color);
+                animText.setAttribute('font-size', '0.8');
+                animText.setAttribute('font-weight', 'bold');
+                animText.setAttribute('text-anchor', 'middle');
+                animText.setAttribute('dominant-baseline', 'middle');
+                animText.textContent = '⚡';
 
-            const animMotion = document.createElementNS('http://www.w3.org/2000/svg', 'animateMotion');
-            animMotion.setAttribute('dur', '3s');
-            animMotion.setAttribute('repeatCount', 'indefinite');
-            animMotion.setAttribute('path', pathD);
-            animText.appendChild(animMotion);
-            svg.appendChild(animText);
+                const animMotion = document.createElementNS('http://www.w3.org/2000/svg', 'animateMotion');
+                animMotion.setAttribute('dur', '3s');
+                animMotion.setAttribute('repeatCount', 'indefinite');
+                animMotion.setAttribute('path', pathD);
+                animText.appendChild(animMotion);
+                svg.appendChild(animText);
+            }
         }
 
         // 1. Draw static main N-S transmission grid (white, thick) with animated lightning moving back and forth
@@ -237,7 +239,9 @@ const TRANSMISSION = window.TRANSMISSION = {
             let hqX = p.hq.c + 1.0;
             let hqY = p.hq.r + 1.0;
             let hqDest = getClosestPointOnLoop(hqX, hqY);
-            drawPlayerCable(hqX, hqY, hqDest.x, hqDest.y, p.company.color);
+            const hqBuilding = (p.buildings || []).find(b => b.type === 'hq');
+            const isHqDamaged = hqBuilding && hqBuilding.damaged;
+            drawPlayerCable(hqX, hqY, hqDest.x, hqDest.y, p.company.color, isHqDamaged);
 
             if (p.buildings) {
                 p.buildings.forEach(b => {
@@ -248,9 +252,11 @@ const TRANSMISSION = window.TRANSMISSION = {
                     let bx = b.c + bw / 2;
                     let by = b.r + bh / 2;
                     
+                    const isB_Damaged = b.damaged;
+
                     if (b.type === 'pole' || b.type === 'tower') {
                         let dest = getClosestPointOnLoop(bx, by);
-                        drawPlayerCable(bx, by, dest.x, dest.y, p.company.color);
+                        drawPlayerCable(bx, by, dest.x, dest.y, p.company.color, isB_Damaged);
                     } else {
                         let nearestPoleOrTower = null;
                         let minDist = Infinity;
@@ -272,9 +278,9 @@ const TRANSMISSION = window.TRANSMISSION = {
                         let mainDist = Math.hypot(bx - mainDest.x, by - mainDest.y);
                         
                         if (nearestPoleOrTower && minDist < mainDist) {
-                            drawPlayerCable(bx, by, nearestPoleOrTower.x, nearestPoleOrTower.y, p.company.color);
+                            drawPlayerCable(bx, by, nearestPoleOrTower.x, nearestPoleOrTower.y, p.company.color, isB_Damaged);
                         } else {
-                            drawPlayerCable(bx, by, mainDest.x, mainDest.y, p.company.color);
+                            drawPlayerCable(bx, by, mainDest.x, mainDest.y, p.company.color, isB_Damaged);
                         }
                     }
                 });

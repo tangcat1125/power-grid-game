@@ -90,6 +90,35 @@ const EVENTS = window.EVENTS = {
             window.location.href = 'index.html'; 
         });
 
+        // Top Right Controls (Speed Up and Force Game Over)
+        const btnSpeedUp = document.getElementById('btn-speed-up');
+        if (btnSpeedUp) {
+            btnSpeedUp.addEventListener('click', () => {
+                let current = window.STATE.speedFactor || 1;
+                let next = 1;
+                if (current === 1) next = 2;
+                else if (current === 2) next = 5;
+                else if (current === 5) next = 10;
+                else next = 1;
+                
+                window.STATE.speedFactor = next;
+                btnSpeedUp.innerText = `⏩ 加速進行 (${next}x)`;
+            });
+        }
+
+        const btnForceEnd = document.getElementById('btn-force-end');
+        if (btnForceEnd) {
+            btnForceEnd.addEventListener('click', () => {
+                if (confirm('確定要強制結束遊戲並進入戰報結算評量嗎？')) {
+                    if (window.ENDGAME && typeof window.ENDGAME.triggerEndgame === 'function') {
+                        window.ENDGAME.triggerEndgame();
+                    } else {
+                        alert('結束系統未載入！');
+                    }
+                }
+            });
+        }
+
         document.getElementById('btn-village-close').addEventListener('click', () => {
             window.RENDERER.hideVillagePanel();
         });
@@ -150,6 +179,13 @@ const EVENTS = window.EVENTS = {
         document.getElementById('btn-build-incinerator').addEventListener('click', () => {
             if (window.STATE.turnCount < 1) { alert('第一回合（第 0 回合）總公司建造中，不能興建其他營利建物！'); return; }
             window.STATE.buildMode = 'incinerator';
+            document.getElementById('build-menu').style.display = 'none';
+            document.getElementById('card-actions').style.display = 'none';
+        });
+
+        document.getElementById('btn-build-inspect').addEventListener('click', () => {
+            if (window.STATE.turnCount < 1) { alert('第一回合（第 0 回合）總公司建造中，目前無法進行設備巡檢！'); return; }
+            window.STATE.buildMode = 'inspect';
             document.getElementById('build-menu').style.display = 'none';
             document.getElementById('card-actions').style.display = 'none';
         });
@@ -241,8 +277,8 @@ const EVENTS = window.EVENTS = {
 
                     const success = window.ENGINE.playCard(player, pending.card.uid, clickedVillage.id);
                     if (success) {
-                        // Play work crew going to village animation
-                        window.RENDERER.playMoveAnimation(player.hq.c, player.hq.r, clickedVillage.c, clickedVillage.r, 'crew_yellow_line_repair', () => {
+                        // Play work crew going to village animation (using crew_yellow_pr_team)
+                        window.RENDERER.playMoveAnimation(player.hq.c, player.hq.r, clickedVillage.c, clickedVillage.r, 'crew_yellow_pr_team', () => {
                             alert(`已在 ${clickedVillage.name} 安排【${pending.card.name}】公關推廣！`);
                         });
                         
@@ -389,6 +425,48 @@ const EVENTS = window.EVENTS = {
             return;
         }
 
+        if (buildType === 'inspect') {
+            if (clickedVillage) {
+                alert('請選擇您自己公司的發電設施或總部進行巡檢，不能點選村落！');
+                window.EVENTS.exitBuildMode(true);
+                return;
+            }
+            
+            const targetBuilding = (player.buildings || []).find(b => {
+                let bw = b.w || (b.type === 'pole' ? 1 : (b.type === 'solar_horiz' ? 2 : (b.type === 'solar_vert' ? 1 : 2)));
+                let bh = b.h || (b.type === 'pole' ? 1 : (b.type === 'solar_horiz' ? 1 : (b.type === 'solar_vert' ? 2 : 2)));
+                if (b.type === 'hq') { bw = 2; bh = 2; }
+                return c >= b.c && c < b.c + bw && r >= b.r && r < b.r + bh;
+            });
+
+            if (!targetBuilding) {
+                alert('請點擊您自己公司的設施或總部進行巡檢！');
+                window.EVENTS.exitBuildMode(true);
+                return;
+            }
+
+            const sourceC = player.hq.c;
+            const sourceR = player.hq.r;
+
+            window.RENDERER.playMoveAnimation(sourceC, sourceR, targetBuilding.c, targetBuilding.r, 'yellow_construction_team', () => {
+                targetBuilding.underMaintenance = 1;
+                let msg = targetBuilding.type === 'hq' ? '總公司' : 
+                          (targetBuilding.type === 'substation' ? '變電所' :
+                           targetBuilding.type === 'pole' ? '電線桿' :
+                           targetBuilding.type === 'tower' ? '高壓電塔' :
+                           targetBuilding.type === 'wind_onshore' ? '陸域風電' :
+                           targetBuilding.type === 'wind_offshore' ? '離岸風電' :
+                           targetBuilding.type === 'incinerator' ? '垃圾焚化系統' : '發電設備');
+                
+                alert(`已派遣巡檢維護隊前往【${msg}】！進行維護中，預計下回合生效。`);
+                window.RENDERER.renderHQs();
+                window.TRANSMISSION.updateLines();
+            });
+
+            window.EVENTS.exitBuildMode(true);
+            return;
+        }
+
         if (clickedVillage) {
             alert('不能直接蓋在村落上！請選擇旁邊的空地。');
             window.EVENTS.exitBuildMode(true);
@@ -429,6 +507,17 @@ const EVENTS = window.EVENTS = {
             }
         }
 
+        // Crew availability check for land facilities
+        if (buildType !== 'wind_offshore') {
+            const activeLandConsts = window.STATE.constructions.filter(co => co.companyId === player.company.id && co.type !== 'wind_offshore').length;
+            const availableLandCrews = (1 + (player.localCrews || 0)) - activeLandConsts;
+            if (availableLandCrews <= 0) {
+                alert('無可用陸地工班！請先點擊左上公司Logo到經營詳情中聘請本地工班。');
+                window.EVENTS.exitBuildMode(true);
+                return;
+            }
+        }
+
         // Cost Check & Deduction
         const BUILD_COSTS = {
             pole: 200,
@@ -441,8 +530,17 @@ const EVENTS = window.EVENTS = {
             incinerator: 3500
         };
         const cost = BUILD_COSTS[buildType] || 0;
-        if (player.money < cost) {
-            alert(`資金不足！興建此設施需要 ${cost}G，但您目前只有 ${player.money}G。`);
+        let hireCost = 0;
+        if (buildType === 'wind_offshore') {
+            hireCost = 1000; // Foreign crew hiring cost
+        }
+
+        if (player.money < (cost + hireCost)) {
+            if (buildType === 'wind_offshore') {
+                alert(`資金不足！興建離岸風電需要 ${cost}G，另需支付外國工班聘雇費 ${hireCost}G，共需 ${cost + hireCost}G，目前僅有 ${player.money}G。`);
+            } else {
+                alert(`資金不足！興建此設施需要 ${cost}G，但您目前只有 ${player.money}G。`);
+            }
             window.EVENTS.exitBuildMode(true);
             return;
         }
@@ -455,11 +553,14 @@ const EVENTS = window.EVENTS = {
         }
         
         // Deduct money
-        player.money -= cost;
+        player.money -= (cost + hireCost);
 
         let chosenAnim = 'crew_yellow_substation_work'; // default for solar and wind_onshore
         if (buildType === 'pole') chosenAnim = 'crew_yellow_line_repair';
-        if (buildType === 'wind_offshore') chosenAnim = 'offshore_foreign_team';
+        if (buildType === 'wind_offshore') {
+            chosenAnim = 'offshore_foreign_team';
+            player.foreignCrews = (player.foreignCrews || 0) + 1;
+        }
 
         window.STATE.constructions.push({
             id: 'const_' + Math.random().toString(36).substr(2, 9),
@@ -475,22 +576,31 @@ const EVENTS = window.EVENTS = {
             hideForAnim: true
         });
 
+        if (!window.STATE.monthlyEvents) window.STATE.monthlyEvents = [];
+        window.STATE.monthlyEvents.push({ type: 'build', id: buildType, playerName: player.company.name });
+
         let sourceC = player.hq.c;
         let sourceR = player.hq.r;
+        let animName = chosenAnim;
         
-        // Exception for offshore wind
+        // Exception for offshore wind (comes from south of sea)
         if (buildType === 'wind_offshore') {
-            sourceC = c;
-            sourceR = window.MAP.rows + 2; // from south sea
+            sourceC = 2; // South sea column
+            sourceR = 23; // South sea row
+            animName = 'offshore_foreign_team';
         }
         
-        window.RENDERER.playMoveAnimation(sourceC, sourceR, c, r, 'crew_yellow_go_to_site', () => {
+        window.RENDERER.playMoveAnimation(sourceC, sourceR, c, r, animName, () => {
             let constObj = window.STATE.constructions.find(obj => obj.c === c && obj.r === r);
             if (constObj) constObj.hideForAnim = false;
             window.RENDERER.renderConstructions();
         });
         
-        alert(`工程團隊已出動！已扣除興建成本 ${cost}G。設施將在 2 回合後完工。`);
+        if (buildType === 'wind_offshore') {
+            alert(`外國工班已從海上南邊出發！已扣除興建成本與聘雇費共 ${cost + hireCost}G。設施將在 2 回合後完工。`);
+        } else {
+            alert(`工程團隊已出動！已扣除興建成本 ${cost}G。設施將在 2 回合後完工。`);
+        }
         window.RENDERER.updateHUD(player);
         window.EVENTS.exitBuildMode(true);
     },
@@ -520,26 +630,29 @@ const EVENTS = window.EVENTS = {
         }
 
         // Find nearest village
-        let nearestVillage = null;
-        let minDistance = Infinity;
-        window.STATE.villages.forEach(v => {
-            // center to center roughly
-            let dist = Math.abs((c+0.5) - (v.c+v.w/2)) + Math.abs((r+0.5) - (v.r+v.h/2));
-            if (dist < minDistance) {
-                minDistance = dist;
-                nearestVillage = v;
-            }
-        });
+        let nearestVillage = window.getNearestVillage(c, r);
+        if (!nearestVillage) {
+            alert('無法定位最近的村落！');
+            return;
+        }
 
+        // Exclusivity Rule: Under 4 players, a village cannot have two companies
+        if (window.STATE.players.length < 4 && window.isVillageOccupiedByHQ(nearestVillage.id, player.id)) {
+            alert(`在少於 4 人的遊戲中，每個村落只能進駐一家公司！\n【${nearestVillage.name}】已被其他公司進駐，請選擇其他村落附近的空地。`);
+            return;
+        }
+
+        let dist = Math.abs((c+0.5) - (nearestVillage.c+nearestVillage.w/2)) + Math.abs((r+0.5) - (nearestVillage.r+nearestVillage.h/2));
         // Calculate support (closer = more support, far = diluted)
         // Base support is 30. Distance of 2 grids is max. Every grid further -5.
-        let supportGain = Math.max(5, 30 - Math.floor(Math.max(0, minDistance - 2)) * 5);
+        let supportGain = Math.max(5, 30 - Math.floor(Math.max(0, dist - 2)) * 5);
 
         // Add construction site
+        const constId = 'const_' + Math.random().toString(36).substr(2, 9);
         window.STATE.constructions.push({
-            id: 'const_' + Math.random().toString(36).substr(2, 9),
+            id: constId,
             type: 'hq',
-            animType: 'yellow_construction_team',
+            animType: 'crew_yellow_substation_work',
             playerId: player.id,
             companyId: player.company.id,
             c: c,
@@ -547,16 +660,74 @@ const EVENTS = window.EVENTS = {
             w: 2,
             h: 2,
             turnsLeft: 1,
-            villageId: nearestVillage.id
+            villageId: nearestVillage.id,
+            hideForAnim: true
         });
 
         // Increase support in the nearest village
         nearestVillage.greenSupport = Math.min(100, nearestVillage.greenSupport + supportGain);
         nearestVillage.influences[player.index] += supportGain;
 
-        alert(`【${player.company.name}】在距離 ${nearestVillage.name} 不遠處開始建造總部！\n距離衰減後，獲得當地 ${supportGain}% 支持度。\n預計 1 回合後完工。`);
+        // Determine starting coordinates (randomly top, bottom, or east mountain border)
+        let borderChoice = Math.floor(Math.random() * 3);
+        let startC = 0;
+        let startR = 0;
+        if (borderChoice === 0) {
+            // Top border
+            startC = Math.floor(Math.random() * window.MAP.cols);
+            startR = 0;
+        } else if (borderChoice === 1) {
+            // Bottom border
+            startC = Math.floor(Math.random() * window.MAP.cols);
+            startR = window.MAP.rows - 1;
+        } else {
+            // East border (mountain side)
+            startC = window.MAP.cols - 1;
+            startR = Math.floor(Math.random() * window.MAP.rows);
+        }
+
+        alert(`【${player.company.name}】在距離 ${nearestVillage.name} 不遠處開始建造總部！\n工程隊已從隨機邊界出發！\n預計 1 回合後完工。`);
         
-        window.RENDERER.renderConstructions();
-        // window.advanceSetupPhase(); removed per user request
+        window.RENDERER.playMoveAnimation(startC, startR, c, r, 'crew_yellow_substation_work', () => {
+            let constObj = window.STATE.constructions.find(obj => obj.id === constId);
+            if (constObj) constObj.hideForAnim = false;
+            window.RENDERER.renderConstructions();
+        });
+    },
+
+    handleInspectBuilding: function(player, targetBuilding) {
+        if (window.STATE.turnCount < 1) { 
+            alert('第一回合（第 0 回合）總公司建造中，目前無法進行設備巡檢！'); 
+            window.EVENTS.exitBuildMode(true);
+            return; 
+        }
+        const currentPlayer = window.STATE.players[window.STATE.currentPlayerIndex];
+        if (player.id !== currentPlayer.id) {
+            alert('請選擇您自己公司的發電設施或總部進行巡檢，不能點選其他公司的設備！');
+            window.EVENTS.exitBuildMode(true);
+            return;
+        }
+
+        const sourceC = player.hq.c;
+        const sourceR = player.hq.r;
+
+        window.RENDERER.playMoveAnimation(sourceC, sourceR, targetBuilding.c, targetBuilding.r, 'crew_yellow_line_repair', () => {
+            targetBuilding.underMaintenance = 1;
+            if (!player.stats) player.stats = {};
+            player.stats.repairCount = (player.stats.repairCount || 0) + 1;
+            let msg = targetBuilding.type === 'hq' ? '總公司' : 
+                      (targetBuilding.type === 'substation' ? '變電所' :
+                       targetBuilding.type === 'pole' ? '電線桿' :
+                       targetBuilding.type === 'tower' ? '高壓電塔' :
+                       targetBuilding.type === 'wind_onshore' ? '陸域風電' :
+                       targetBuilding.type === 'wind_offshore' ? '離岸風電' :
+                       targetBuilding.type === 'incinerator' ? '垃圾焚化系統' : '發電設備');
+            
+            alert(`已派遣巡檢維護隊前往【${msg}】！進行維護中，預計下回合生效。`);
+            window.RENDERER.renderHQs();
+            window.TRANSMISSION.updateLines();
+        });
+
+        window.EVENTS.exitBuildMode(true);
     }
 };

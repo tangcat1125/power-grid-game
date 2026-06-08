@@ -9,6 +9,12 @@
 </head>
 <body>
     <div id="game-container">
+        <!-- Top Right Control Panel -->
+        <div id="top-controls">
+            <button class="control-btn" id="btn-speed-up">⏩ 加速進行 (1x)</button>
+            <button class="control-btn" id="btn-force-end">🏁 強制結束</button>
+        </div>
+
         <!-- Main Map Area -->
         <div id="map-wrapper">
             <div id="map">
@@ -30,6 +36,7 @@
             <button class="action-btn" id="btn-build-wind-onshore">🌬️ 陸域風電</button>
             <button class="action-btn" id="btn-build-wind-offshore">🌊 離岸風電</button>
             <button class="action-btn" id="btn-build-incinerator">🔥 綠能垃圾焚化系統</button>
+            <button class="action-btn" id="btn-build-inspect" style="background: #ffcc00; color: #000; font-weight: bold;">🔍 巡檢設備</button>
             <button class="action-btn" id="btn-build-cancel">取消</button>
         </div>
 
@@ -102,8 +109,9 @@
         </div>
 
         <!-- Player Details Popup -->
-        <div id="player-details-popup" style="position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; background: rgba(0,0,0,0.7); z-index: 2500; display: none; justify-content: center; align-items: center;">
-            <div class="ui-panel" style="width: 40vw; background: #0000aa; border: 4px solid #fff; padding: 2vw; text-align: left; color: #ffcc00; pointer-events: auto; box-shadow: 0 0 25px rgba(255,255,255,0.3);">
+        <div id="player-details-popup" onclick="if(event.target === this) window.RENDERER.hidePlayerDetails()" style="position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; background: rgba(0,0,0,0.7); z-index: 2500; display: none; justify-content: center; align-items: center;">
+            <div class="ui-panel" style="position: relative; width: 50vw; max-height: 85vh; overflow-y: auto; background: #0000aa; border: 4px solid #fff; padding: 2vw; text-align: left; color: #ffcc00; pointer-events: auto; box-shadow: 0 0 25px rgba(255,255,255,0.3); box-sizing: border-box;">
+                <button onclick="window.RENDERER.hidePlayerDetails()" style="position: absolute; top: 1vw; right: 1.5vw; background: transparent; border: none; color: #fff; font-size: 2.5vw; cursor: pointer; font-weight: bold; line-height: 1; transition: color 0.2s;" onmouseenter="this.style.color='#ff3333'" onmouseleave="this.style.color='#fff'">×</button>
                 <h2 id="details-player-name" style="font-size: 2vw; border-bottom: 2px solid #fff; padding-bottom: 0.5vw; margin-bottom: 1vw; text-shadow: 2px 2px #000;">玩家詳情</h2>
                 
                 <div style="display: flex; flex-direction: column; gap: 1vw; font-size: 1.2vw;">
@@ -132,6 +140,12 @@
                             <!-- Dynamically generated -->
                         </div>
                     </div>
+                    <div>
+                        <div style="color: #ffcc00; font-weight: bold; margin-bottom: 0.4vw;">工班管理 (Crews)</div>
+                        <div id="details-crews" style="color: #fff; line-height: 1.5; font-size: 1.1vw;">
+                            <!-- Dynamically generated -->
+                        </div>
+                    </div>
                 </div>
                 
                 <div style="display: flex; gap: 1vw; margin-top: 2vw; justify-content: flex-end;">
@@ -142,13 +156,114 @@
         </div>
 
         <!-- Endgame Modal -->
-        <div id="endgame-modal">
-            <h1>遊戲結束</h1>
-            <p id="endgame-winner"></p>
-            <p id="endgame-analysis"></p>
-            <button class="restart-btn" id="btn-restart">回到大廳</button>
+        <div id="endgame-modal" style="display: none;">
+            <div id="endgame-modal-header">
+                <h1>學習評量與戰報分析</h1>
+            </div>
+            
+            <div id="endgame-tabs">
+                <button class="endgame-tab-btn active" id="tab-btn-rankings" onclick="window.RENDERER.switchEndgameTab('rankings')">🏆 終局排名</button>
+                <button class="endgame-tab-btn" id="tab-btn-analysis" onclick="window.RENDERER.switchEndgameTab('analysis')">📊 學習成果分析</button>
+                <button class="endgame-tab-btn" id="tab-btn-certificate" onclick="window.RENDERER.switchEndgameTab('certificate')">📜 榮譽獎狀</button>
+            </div>
+            
+            <div id="endgame-panels">
+                <!-- Panel 1: Rankings -->
+                <div class="endgame-panel active" id="eg-panel-rankings">
+                    <h2 id="endgame-winner" style="color: #ffd700; margin-bottom: 1.5vw;"></h2>
+                    <table id="rankings-table" style="width: 100%; border-collapse: collapse; margin-top: 1vw; color: white;">
+                        <thead>
+                            <tr style="border-bottom: 2px solid #555; font-size: 1.2vw; color: #00ffcc;">
+                                <th style="padding: 0.8vw; text-align: center;">排名</th>
+                                <th style="padding: 0.8vw; text-align: left;">公司名稱</th>
+                                <th style="padding: 0.8vw; text-align: right;">最終綠電發電量 (G)</th>
+                                <th style="padding: 0.8vw; text-align: right;">剩餘資金 (G)</th>
+                                <th style="padding: 0.8vw; text-align: center;">建設數量</th>
+                            </tr>
+                        </thead>
+                        <tbody id="rankings-list">
+                            <!-- Dynamically generated -->
+                        </tbody>
+                    </table>
+                </div>
+                
+                <!-- Panel 2: Analysis -->
+                <div class="endgame-panel" id="eg-panel-analysis">
+                    <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #444; padding-bottom: 0.8vw; margin-bottom: 1vw;">
+                        <h2 style="margin: 0; color: #00ffcc;">📊 學生個人學習成果分析</h2>
+                        <div>
+                            <label for="eg-player-select" style="color: #ffd700; font-weight: bold; margin-right: 0.5vw; font-size: 1vw;">選擇學生：</label>
+                            <select id="eg-player-select" style="padding: 0.3vw 0.8vw; background: #222; color: white; border: 1px solid #777; font-size: 1vw;" onchange="window.RENDERER.updateEndgameAnalysis(parseInt(this.value))"></select>
+                        </div>
+                    </div>
+                    
+                    <div class="analysis-grid">
+                        <div class="analysis-scores">
+                            <h3 style="color: #ffd700; margin-top: 0; font-size: 1.1vw;">108課綱核心素養達成率</h3>
+                            <div id="analysis-curriculum-bars" style="display: flex; flex-direction: column; gap: 0.8vw;">
+                                <!-- Dynamically generated progress bars -->
+                            </div>
+                        </div>
+                        
+                        <div class="analysis-indicators">
+                            <div style="background: rgba(255,255,255,0.05); padding: 0.8vw; border-radius: 0.5vw; border-left: 0.3vw solid #4caf50;">
+                                <div style="color: #4caf50; font-weight: bold; font-size: 1vw;">🏆 SDGs 永續城鄉最佳指標</div>
+                                <div id="analysis-sdg-title" style="font-weight: bold; color: white; margin: 0.4vw 0; font-size: 0.95vw;"></div>
+                                <div id="analysis-sdg-desc" style="font-size: 0.85vw; color: #ccc;"></div>
+                            </div>
+                            
+                            <div style="background: rgba(255,255,255,0.05); padding: 0.8vw; border-radius: 0.5vw; border-left: 0.3vw solid #2196f3; margin-top: 1vw;">
+                                <div style="color: #2196f3; font-weight: bold; font-size: 1vw;">🌱 ESG 綠色治理卓越實踐</div>
+                                <div id="analysis-esg-title" style="font-weight: bold; color: white; margin: 0.4vw 0; font-size: 0.95vw;"></div>
+                                <div id="analysis-esg-desc" style="font-size: 0.85vw; color: #ccc;"></div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div style="margin-top: 1.2vw; background: rgba(0,255,200,0.05); padding: 0.8vw; border: 1px solid rgba(0,255,200,0.2); border-radius: 0.5vw;">
+                        <h4 style="color: #00ffcc; margin: 0 0 0.4vw 0; font-size: 1vw;">🔍 教師評語與自主學習反饋</h4>
+                        <div id="analysis-feedback" style="font-size: 0.9vw; line-height: 1.5; color: #eee;"></div>
+                    </div>
+                </div>
+                
+                <!-- Panel 3: Certificate -->
+                <div class="endgame-panel" id="eg-panel-certificate">
+                    <div style="display: flex; gap: 2vw; height: 100%;">
+                        <div style="flex: 1; display: flex; flex-direction: column; gap: 1vw; max-width: 20vw; background: rgba(255,255,255,0.05); padding: 1vw; border-radius: 0.5vw;">
+                            <h3 style="color: #ffd700; margin-top: 0; font-size: 1.1vw;">填寫獎狀資料</h3>
+                            <div>
+                                <label style="display: block; color: #ccc; margin-bottom: 0.3vw; font-size: 0.9vw;">學生姓名</label>
+                                <input type="text" id="cert-input-name" placeholder="請輸入姓名" style="width: 90%; padding: 0.4vw; font-size: 1vw; background: #222; color: white; border: 1px solid #666;" oninput="window.RENDERER.syncCertificateData()">
+                            </div>
+                            <div>
+                                <label style="display: block; color: #ccc; margin-bottom: 0.3vw; font-size: 0.9vw;">學校班級</label>
+                                <input type="text" id="cert-input-class" placeholder="例如：五年三班" style="width: 90%; padding: 0.4vw; font-size: 1vw; background: #222; color: white; border: 1px solid #666;" oninput="window.RENDERER.syncCertificateData()">
+                            </div>
+                            <div>
+                                <label style="display: block; color: #ccc; margin-bottom: 0.3vw; font-size: 0.9vw;">簽發日期</label>
+                                <input type="text" id="cert-input-date" style="width: 90%; padding: 0.4vw; font-size: 1vw; background: #222; color: white; border: 1px solid #666;" oninput="window.RENDERER.syncCertificateData()">
+                            </div>
+                            <div style="margin-top: auto; display: flex; flex-direction: column; gap: 0.5vw;">
+                                <button id="btn-print-cert" class="restart-btn" style="background: #4caf50; border-color: #4caf50; width: 100%; margin: 0; padding: 0.8vw; font-size: 1vw;">🖨️ 列印與下載獎狀</button>
+                                <button class="restart-btn" id="btn-restart" style="width: 100%; margin: 0; padding: 0.8vw; font-size: 1vw;">回到大廳</button>
+                            </div>
+                        </div>
+                        
+                        <div style="flex: 2; display: flex; align-items: center; justify-content: center; background: #111; border-radius: 0.5vw; padding: 1vw;">
+                            <!-- Certificate Visual Container -->
+                            <div id="cert-view-container">
+                                <!-- Dynamically rendered certificate -->
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
         </div>
+
+        <!-- Hidden Certificate Print Area -->
+        <div id="certificate-print-area" style="display: none;"></div>
     </div>
+
 
     <!-- Background Audio -->
     <audio id="bgm" src="assets/audio/bgm.mp3" loop></audio>
@@ -162,6 +277,7 @@
     <script src="src/js/renderer.js?v=4"></script>
     <script src="src/js/events.js?v=4"></script>
     <script src="src/js/endgame.js?v=4"></script>
+    <script src="newspaper_system_standalone.js?v=4"></script>
     <script src="src/js/main.js?v=4"></script>
 </body>
 </html>

@@ -9,15 +9,17 @@ const STATE = window.STATE = {
     currentPlayerIndex: 0,
     isGameOver: false,
     weather: 'sun',
+    speedFactor: 1,
     constructions: [],
     transmissionProjects: [],
+    monthlyEvents: [],
     
     villages: [
-        { id: 0, name: '北村(貓貓)', pop: 300, sec: 80, happiness: 50, greenSupport: 50, influences: [0,0,0,0,0,0], c: 17, r: 0, w: 2, h: 2, color: 'rgba(0, 255, 0, 0.7)' },
-        { id: 1, name: '牡蠣村(海邊)', pop: 400, sec: 80, happiness: 50, greenSupport: 50, influences: [0,0,0,0,0,0], c: 4, r: 20, w: 2, h: 2, color: 'rgba(50, 50, 255, 0.7)' },
-        { id: 2, name: '中央村(大大)', pop: 2500, sec: 80, happiness: 50, greenSupport: 50, influences: [0,0,0,0,0,0], c: 20, r: 9, w: 2, h: 2, color: 'rgba(255, 255, 0, 0.7)' },
-        { id: 3, name: '山羊村(山邊)', pop: 800, sec: 80, happiness: 50, greenSupport: 50, influences: [0,0,0,0,0,0], c: 31, r: 15, w: 2, h: 2, color: 'rgba(173, 216, 230, 0.7)' },
-        { id: 4, name: '南村(南方)', pop: 500, sec: 80, happiness: 50, greenSupport: 50, influences: [0,0,0,0,0,0], c: 23, r: 22, w: 2, h: 2, color: 'rgba(216, 191, 216, 0.7)' }
+        { id: 0, name: '北村(貓貓)', pop: 300, sec: 80, happiness: 50, greenSupport: 50, influences: [0,0,0,0,0,0], c: 17, r: 0, w: 2, h: 2, color: 'rgba(0, 255, 0, 0.7)', incited: false },
+        { id: 1, name: '牡蠣村(海邊)', pop: 400, sec: 80, happiness: 50, greenSupport: 50, influences: [0,0,0,0,0,0], c: 4, r: 20, w: 2, h: 2, color: 'rgba(50, 50, 255, 0.7)', incited: false },
+        { id: 2, name: '中央村(大大)', pop: 2500, sec: 80, happiness: 50, greenSupport: 50, influences: [0,0,0,0,0,0], c: 20, r: 9, w: 2, h: 2, color: 'rgba(255, 255, 0, 0.7)', incited: false },
+        { id: 3, name: '山羊村(山邊)', pop: 800, sec: 80, happiness: 50, greenSupport: 50, influences: [0,0,0,0,0,0], c: 31, r: 15, w: 2, h: 2, color: 'rgba(173, 216, 230, 0.7)', incited: false },
+        { id: 4, name: '南村(南方)', pop: 500, sec: 80, happiness: 50, greenSupport: 50, influences: [0,0,0,0,0,0], c: 23, r: 22, w: 2, h: 2, color: 'rgba(216, 191, 216, 0.7)', incited: false }
     ],
 
     companies: [
@@ -92,6 +94,7 @@ window.initPlayers = function initPlayers(playerConfigs) {
         facilityHealth: 100,
         lastNetProfit: -200,
         underground: false,
+        darknessPoints: 1,
         facilitiesList: [],
         hand: [],
         deck: [],
@@ -103,7 +106,51 @@ window.initPlayers = function initPlayers(playerConfigs) {
             defPlayed: 0,
             buffPlayed: 0,
             buildingsBuilt: 0,
-            disastersSurvived: 0
+            disastersSurvived: 0,
+            repairCount: 0,
+            weatherAdapts: 0,
+            solarBuilt: 0,
+            windOnshoreBuilt: 0,
+            windOffshoreBuilt: 0,
+            incineratorBuilt: 0
         }
     }));
+};
+
+window.getNearestVillage = function(c, r) {
+    let nearestVillage = null;
+    let minDistance = Infinity;
+    window.STATE.villages.forEach(v => {
+        let dist = Math.abs((c + 0.5) - (v.c + v.w / 2)) + Math.abs((r + 0.5) - (v.r + v.h / 2));
+        if (dist < minDistance) {
+            minDistance = dist;
+            nearestVillage = v;
+        }
+    });
+    return nearestVillage;
+};
+
+window.isVillageOccupiedByHQ = function(villageId, excludePlayerId) {
+    // Check built HQs
+    for (let p of window.STATE.players) {
+        if (p.id === excludePlayerId) continue;
+        if (p.hq) {
+            const nearestV = window.getNearestVillage(p.hq.c, p.hq.r);
+            if (nearestV && nearestV.id === villageId) {
+                return true;
+            }
+        }
+    }
+    // Check HQs under construction
+    if (window.STATE.constructions) {
+        for (let constObj of window.STATE.constructions) {
+            if (constObj.type === 'hq' && constObj.playerId !== excludePlayerId) {
+                const nearestV = window.getNearestVillage(constObj.c, constObj.r);
+                if (nearestV && nearestV.id === villageId) {
+                    return true;
+                }
+            }
+        }
+    }
+    return false;
 };

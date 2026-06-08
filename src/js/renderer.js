@@ -152,6 +152,24 @@ const RENDERER = window.RENDERER = {
             marker.addEventListener('mouseenter', () => marker.style.transform = 'scale(1.1)');
             marker.addEventListener('mouseleave', () => marker.style.transform = 'scale(1)');
             
+            // If the village is incited and support drops below 70, show the protest overlay animation
+            if (v.incited && v.greenSupport < 70) {
+                let protestOverlay = document.createElement('div');
+                protestOverlay.className = 'protest-overlay';
+                protestOverlay.style.position = 'absolute';
+                protestOverlay.style.top = '0';
+                protestOverlay.style.left = '0';
+                protestOverlay.style.width = '100%';
+                protestOverlay.style.height = '100%';
+                protestOverlay.style.backgroundImage = "url('assets/animations/protest_panel.gif')";
+                protestOverlay.style.backgroundSize = 'contain';
+                protestOverlay.style.backgroundPosition = 'center';
+                protestOverlay.style.backgroundRepeat = 'no-repeat';
+                protestOverlay.style.pointerEvents = 'none';
+                protestOverlay.style.zIndex = '101';
+                marker.appendChild(protestOverlay);
+            }
+            
             this.mapDiv.appendChild(marker);
         });
     },
@@ -180,7 +198,23 @@ const RENDERER = window.RENDERER = {
                 marker.style.boxShadow = `0 0 1vw ${p.company.color}`;
                 marker.style.zIndex = '90';
                 marker.style.cursor = 'pointer';
+                
+                const hqBuilding = (p.buildings || []).find(b => b.type === 'hq');
+                if (hqBuilding && hqBuilding.damaged) {
+                    marker.style.filter = 'grayscale(1)';
+                    marker.style.opacity = '0.7';
+                }
+
                 marker.addEventListener('click', (e) => {
+                    if (window.STATE.buildMode === 'inspect') {
+                        e.stopPropagation();
+                        if (hqBuilding) {
+                            window.EVENTS.handleInspectBuilding(p, hqBuilding);
+                        } else {
+                            window.EVENTS.handleInspectBuilding(p, { c: p.hq.c, r: p.hq.r, type: 'hq', w: 2, h: 2 });
+                        }
+                        return;
+                    }
                     e.stopPropagation();
                     this.showPlayerDetails(p.index);
                 });
@@ -215,7 +249,13 @@ const RENDERER = window.RENDERER = {
                     marker.style.backgroundPosition = 'center';
                     marker.style.backgroundRepeat = 'no-repeat';
                     marker.style.zIndex = '85';
+                    marker.style.cursor = 'pointer';
                     
+                    if (b.damaged) {
+                        marker.style.filter = 'grayscale(1)';
+                        marker.style.opacity = '0.7';
+                    }
+
                     // Show player color
                     if (b.type === 'pole' || b.type === 'tower') {
                         marker.style.border = `0.15vw solid ${p.company.color}`;
@@ -238,6 +278,15 @@ const RENDERER = window.RENDERER = {
                     } else {
                         marker.style.borderBottom = `0.3vw solid ${p.company.color}`;
                     }
+
+                    marker.addEventListener('click', (e) => {
+                        if (window.STATE.buildMode === 'inspect') {
+                            e.stopPropagation();
+                            window.EVENTS.handleInspectBuilding(p, b);
+                            return;
+                        }
+                    });
+
                     this.mapDiv.appendChild(marker);
                 });
             }
@@ -654,6 +703,13 @@ const RENDERER = window.RENDERER = {
             infHtml += `<div style="color:${p.company.color}">${p.company.name}: ${inf}%</div>`;
         });
         if (infHtml === '') infHtml = '無公司進駐';
+        
+        const currentPlayer = window.STATE.players[window.STATE.currentPlayerIndex];
+        if (currentPlayer) {
+            const dp = currentPlayer.darknessPoints !== undefined ? currentPlayer.darknessPoints : 1;
+            infHtml += `<div style="border-top:1px dashed #555; margin-top:0.5vw; padding-top:0.5vw; color:#a64dff; font-weight:bold;">我方黑暗點數: ${dp} / 10</div>`;
+        }
+
         document.getElementById('vp-influences').innerHTML = infHtml;
 
         document.getElementById('village-panel').style.display = 'block';
@@ -689,7 +745,7 @@ const RENDERER = window.RENDERER = {
         const hudDetails = document.getElementById('hud-details');
         if (hudDetails) {
             let html = '<table style="width:100%; border-collapse:collapse; font-size:0.8vw; color:#fff; text-align:left; margin-top:0.5vw;">';
-            html += '<tr style="border-bottom:1px solid #555; color:#ffcc00;"><th style="padding:0.2vw;">公司</th><th style="padding:0.2vw;">資金</th><th style="padding:0.2vw;">耐久</th><th style="padding:0.2vw;">盈餘</th></tr>';
+            html += '<tr style="border-bottom:1px solid #555; color:#ffcc00;"><th style="padding:0.2vw;">公司</th><th style="padding:0.2vw;">資金</th><th style="padding:0.2vw;">耐久</th><th style="padding:0.2vw;">盈餘</th><th style="padding:0.2vw;">黑暗</th></tr>';
             
             window.STATE.players.forEach(p => {
                 const isCurrent = player && p.index === player.index;
@@ -699,6 +755,7 @@ const RENDERER = window.RENDERER = {
                 let netProfit = p.lastNetProfit !== undefined ? p.lastNetProfit : -200;
                 let netProfitText = netProfit >= 0 ? `+${netProfit}` : `${netProfit}`;
                 let netColor = netProfit >= 0 ? '#00ff00' : '#ff4d4d';
+                let dp = p.darknessPoints !== undefined ? p.darknessPoints : 1;
 
                 html += `<tr style="${borderStyle} cursor:pointer;" onclick="event.stopPropagation(); window.RENDERER.showPlayerDetails(${p.index});">
                     <td style="padding:0.3vw; color:${p.company.color}; display:flex; align-items:center; gap:0.2vw; white-space:nowrap;">
@@ -708,6 +765,7 @@ const RENDERER = window.RENDERER = {
                     <td style="padding:0.3vw;">${p.money}G</td>
                     <td style="padding:0.3vw; color:${avgHealth > 70 ? '#00ff00' : (avgHealth > 40 ? '#ffcc00' : '#ff3333')}">${avgHealth}%</td>
                     <td style="padding:0.3vw; color:${netColor};">${netProfitText}G</td>
+                    <td style="padding:0.3vw; color:#a64dff; font-weight:bold;">${dp}/10</td>
                 </tr>`;
             });
             html += '</table>';
@@ -747,14 +805,30 @@ const RENDERER = window.RENDERER = {
             wSolar = 1.5;
             wWind = 0.8;
             wOffshore = 0.9;
+        } else if (wType === 'cloudy') {
+            wSolar = 0.6;
+            wWind = 0.9;
+            wOffshore = 1.0;
+        } else if (wType === 'rain') {
+            wSolar = 0.3;
+            wWind = 1.0;
+            wOffshore = 1.15;
         } else if (wType === 'heavy_rain') {
-            wSolar = 0.2;
+            wSolar = 0.1;
             wWind = 1.2;
-            wOffshore = 1.3;
+            wOffshore = 1.35;
         } else if (wType === 'storm' || wType === 'typhoon') {
             wSolar = 0.0;
             wWind = 0.0;
-            wOffshore = 0.0;
+            wOffshore = 0.0; // Shut down for safety during extreme weather
+        } else if (wType === 'monsoon_ne') {
+            wSolar = 0.5;
+            wWind = 1.4;
+            wOffshore = 1.9; // High efficiency in Taiwan Strait under northeast winter monsoon
+        } else if (wType === 'monsoon_sw') {
+            wSolar = 1.2;
+            wWind = 1.1;
+            wOffshore = 1.35;
         }
 
         let facH = p.facilityHealth !== undefined ? p.facilityHealth : 100;
@@ -765,9 +839,9 @@ const RENDERER = window.RENDERER = {
         let solarIncome = Math.round(solarCount * 100 * wSolar * 4.5 * 0.5 * healthFactor);
         let windIncome = Math.round(windCount * 200 * wWind * 2.8 * 0.5 * healthFactor);
         let offshoreIncome = Math.round(offshoreCount * 500 * wOffshore * 5.5 * 0.5 * healthFactor);
-        let incineratorIncome = Math.round(incineratorCount * 600 * healthFactor);
-
-        let grossIncome = solarIncome + windIncome + offshoreIncome + incineratorIncome;
+        let incineratorIncome = Math.round(incineratorCount * 300 * 1.0 * 3.5 * 0.5 * healthFactor);
+        let smartGridIncome = p.smartGrid ? 1000 : 0;
+        let grossIncome = solarIncome + windIncome + offshoreIncome + incineratorIncome + smartGridIncome;
 
         // Transmission Cost
         let transCost = window.TRANSMISSION.calculateCost(p, grossIncome);
@@ -775,7 +849,9 @@ const RENDERER = window.RENDERER = {
         let transCostExpense = transCost.expense;
         let generationIncome = grossIncome - transCostExpense;
 
-        let maintenanceExpense = Math.round(200 + (100 - hqH) * 4 + (p.buildings || []).length * 10);
+        let localCrewSalary = (p.localCrews || 0) * 300;
+        let foreignCrewSalary = (p.foreignCrews || 0) * 800;
+        let maintenanceExpense = Math.round(200 + (100 - hqH) * 4 + (p.buildings || []).length * 10) + localCrewSalary + foreignCrewSalary;
         let net = generationIncome - maintenanceExpense;
 
         return {
@@ -783,6 +859,7 @@ const RENDERER = window.RENDERER = {
             windIncome,
             offshoreIncome,
             incineratorIncome,
+            smartGridIncome,
             grossIncome,
             transCostRate,
             transCostExpense,
@@ -811,11 +888,20 @@ const RENDERER = window.RENDERER = {
 
         const finance = this.calculateFinance(p);
 
+        const localCrewSalary = (p.localCrews || 0) * 300;
+        const foreignCrewSalary = (p.foreignCrews || 0) * 800;
+        const crewSalaryText = localCrewSalary + foreignCrewSalary > 0 
+            ? `<br>👷 工班薪資：<span style="color:#ff4d4d;">-${localCrewSalary + foreignCrewSalary} G</span> (本地:${p.localCrews || 0} | 外國:${p.foreignCrews || 0})` 
+            : '';
+        const smartGridText = finance.smartGridIncome > 0 
+            ? ` | 智慧電網:<span style="color:#00ff00;">+${finance.smartGridIncome} G</span>`
+            : '';
+
         const financeDetails = `
-            💸 總資金：<span style="color:#ffcc00; font-weight:bold;">${p.money} G</span><br>
-            ⚡ 發電毛收益：<span style="color:#00ff00;">+${finance.grossIncome} G</span> (光電:${finance.solarIncome} | 陸風:${finance.windIncome} | 離風:${finance.offshoreIncome} | 焚化:${finance.incineratorIncome})<br>
+            💸 總資金：<span style="color:#ffcc00; font-weight:bold;">${p.money} G</span> | 🌑 黑暗點數：<span style="color:#a64dff; font-weight:bold;">${p.darknessPoints !== undefined ? p.darknessPoints : 1} / 10</span><br>
+            ⚡ 發電毛收益：<span style="color:#00ff00;">+${finance.grossIncome} G</span> (光電:${finance.solarIncome} | 陸風:${finance.windIncome} | 離風:${finance.offshoreIncome} | 焚化:${finance.incineratorIncome}${smartGridText})<br>
             ⚡ 輸電/賣電成本：<span style="color:#ff4d4d;">-${finance.transCostExpense} G</span> (費率:${(finance.transCostRate * 100).toFixed(0)}%)<br>
-            🔧 營運與維運支出：<span style="color:#ff4d4d;">-${finance.maintenanceExpense} G</span> (基礎開銷與耐久度折損)<br>
+            🔧 營運與維運支出：<span style="color:#ff4d4d;">-${finance.maintenanceExpense} G</span> (基礎與耐久折損)${crewSalaryText}<br>
             📈 每月淨盈餘：<span style="font-weight:bold; color:${finance.net >= 0 ? '#00ff00' : '#ff4d4d'}">${finance.net >= 0 ? '+' : ''}${finance.net} G</span>
         `;
         document.getElementById('details-financials').innerHTML = financeDetails;
@@ -833,8 +919,36 @@ const RENDERER = window.RENDERER = {
         });
         document.getElementById('details-villages').innerHTML = vHtml;
 
-        // Show/hide repair button based on player turn and health
+        // Render work crews info and management buttons
+        const localCrews = p.localCrews || 0;
+        const foreignCrews = p.foreignCrews || 0;
+        const activeLandConsts = (window.STATE.constructions || []).filter(c => c.companyId === p.company.id && c.type !== 'wind_offshore').length;
+        const availableLandCrews = (1 + localCrews) - activeLandConsts;
+
+        let crewHtml = `
+            <div style="margin-top: 0.5vw; border-top: 1px dashed rgba(255,255,255,0.2); padding-top: 0.5vw;">
+                🏠 原始工班：1 | 👷 本地工班：${localCrews} / 2 | 🚢 外國工班：${foreignCrews}<br>
+                ⚡ 陸地可用工班：<span style="color:${availableLandCrews > 0 ? '#00ff00' : '#ff4d4d'}; font-weight:bold;">${availableLandCrews}</span> (正在施工：${activeLandConsts})<br>
+                <span style="font-size:0.9vw; color:#aaa;">* 陸地工程需消耗陸地可用工班。離岸風電工期中必須維持外國工班，施工完工時外國工班會立即解散。</span>
+            </div>
+        `;
+
         const activePlayer = window.STATE.players[window.STATE.currentPlayerIndex];
+        if (activePlayer.index === p.index && !activePlayer.isAI) {
+            crewHtml += `
+                <div style="margin-top: 0.5vw; display: flex; gap: 0.5vw;">
+                    <button class="hud-action-btn" style="background:#0055ff; font-size:0.9vw; padding:0.3vw 0.6vw;" ${p.money < 500 || localCrews >= 2 ? 'disabled' : ''} onclick="window.RENDERER.hireLocalCrew(${p.index})">
+                        聘請本地工班 (-500G)
+                    </button>
+                    <button class="hud-action-btn" style="background:#ff5500; font-size:0.9vw; padding:0.3vw 0.6vw;" ${localCrews <= 0 ? 'disabled' : ''} onclick="window.RENDERER.dismissLocalCrew(${p.index})">
+                        解聘本地工班 (所有村落信任度-10%)
+                    </button>
+                </div>
+            `;
+        }
+        document.getElementById('details-crews').innerHTML = crewHtml;
+
+        // Show/hide repair button based on player turn and health
         const repairBtn = document.getElementById('btn-repair-player');
         if (repairBtn) {
             if (activePlayer.index === p.index && !activePlayer.isAI && (hqH < 100 || facH < 100)) {
@@ -982,10 +1096,300 @@ const RENDERER = window.RENDERER = {
         }
     },
 
-    showEndgame: function(winner, analysis) {
+    hireLocalCrew: function(playerIndex) {
+        const p = window.STATE.players[playerIndex];
+        if (!p || p.money < 500 || (p.localCrews || 0) >= 2) return;
+        
+        p.money -= 500;
+        p.localCrews = (p.localCrews || 0) + 1;
+        alert(`${p.company.name} 成功聘請 1 名本地工班（花費 500G，每月薪資支出增加 300G）！`);
+        this.showPlayerDetails(playerIndex);
+        this.updateHUD(p);
+    },
+
+    dismissLocalCrew: function(playerIndex) {
+        const p = window.STATE.players[playerIndex];
+        if (!p || (p.localCrews || 0) <= 0) return;
+        
+        if (confirm(`確定要解聘 1 名本地工班嗎？\n這會使本公司在所有村落的信任度（影響力）降低 10%！`)) {
+            p.localCrews = Math.max(0, p.localCrews - 1);
+            
+            // Decrease influence in all villages by 10%
+            window.STATE.villages.forEach(v => {
+                if (v.influences) {
+                    v.influences[p.index] = Math.max(0, (v.influences[p.index] || 0) - 10);
+                }
+            });
+            
+            alert(`${p.company.name} 已解聘 1 名本地工班！各村落對您的信任度下降了 10%。`);
+            this.showPlayerDetails(playerIndex);
+            this.updateHUD(p);
+        }
+    },
+
+    showEndgame: function(winner) {
         const modal = document.getElementById('endgame-modal');
-        document.getElementById('endgame-winner').innerText = `🏆 最終贏家：${winner.company.name} 🏆`;
-        document.getElementById('endgame-analysis').innerText = analysis;
-        modal.style.display = 'block';
+        if (!modal) return;
+
+        // Set winner text
+        const winnerEl = document.getElementById('endgame-winner');
+        if (winnerEl) {
+            winnerEl.innerText = `🏆 最終贏家：${winner.company.name} 🏆`;
+        }
+
+        // 1. Populate rankings list
+        const rankingsList = document.getElementById('rankings-list');
+        if (rankingsList) {
+            rankingsList.innerHTML = '';
+            
+            // Sort players by power desc
+            const sortedPlayers = [...window.STATE.players].sort((a, b) => b.power - a.power);
+            sortedPlayers.forEach((p, idx) => {
+                const tr = document.createElement('tr');
+                let rowStyle = '';
+                if (p.index === winner.index) {
+                    rowStyle = 'background: rgba(255, 215, 0, 0.15); font-weight: bold; border: 1px solid gold;';
+                }
+                tr.style = rowStyle;
+                
+                // Rank medal/number
+                let rankText = idx + 1;
+                if (idx === 0) rankText = '🥇';
+                else if (idx === 1) rankText = '🥈';
+                else if (idx === 2) rankText = '🥉';
+                
+                tr.innerHTML = `
+                    <td style="padding: 0.8vw; text-align: center; font-size: 1.2rem;">${rankText}</td>
+                    <td style="padding: 0.8vw; text-align: left; color: ${p.company.color || '#fff'}; font-size: 1.2rem;">
+                        <span style="display:inline-block; width: 1rem; height: 1rem; margin-right: 0.5rem; background: ${p.company.color}; border: 1px solid #fff; vertical-align: middle;"></span>
+                        ${p.company.name} ${p.isAI ? '(AI)' : '(學生)'}
+                    </td>
+                    <td style="padding: 0.8vw; text-align: right; color: #00ffcc; font-size: 1.2rem; font-weight: bold;">${Math.round(p.power).toLocaleString()} kW</td>
+                    <td style="padding: 0.8vw; text-align: right; color: #ffd700; font-size: 1.2rem;">${Math.round(p.money).toLocaleString()} G</td>
+                    <td style="padding: 0.8vw; text-align: center; font-size: 1.2rem;">${p.stats?.buildingsBuilt || 0}</td>
+                `;
+                rankingsList.appendChild(tr);
+            });
+        }
+
+        // 2. Initialize student select dropdown
+        const playerSelect = document.getElementById('eg-player-select');
+        if (playerSelect) {
+            playerSelect.innerHTML = '';
+            window.STATE.players.forEach(p => {
+                const opt = document.createElement('option');
+                opt.value = p.index;
+                opt.innerText = `${p.company.name} ${p.isAI ? '(AI)' : '(學生)'}`;
+                playerSelect.appendChild(opt);
+            });
+            // Select first human player if available, else first player
+            const firstHuman = window.STATE.players.find(p => !p.isAI);
+            playerSelect.value = firstHuman ? firstHuman.index : 0;
+        }
+
+        // 3. Render analysis for selected player
+        const activePlayerIdx = playerSelect ? parseInt(playerSelect.value) : 0;
+        this.updateEndgameAnalysis(activePlayerIdx);
+
+        // 4. Initialize Certificate dates
+        const dateInput = document.getElementById('cert-input-date');
+        if (dateInput) {
+            const today = new Date();
+            const yy = today.getFullYear();
+            const mm = today.getMonth() + 1;
+            const dd = today.getDate();
+            dateInput.value = `${yy} 年 ${mm} 月 ${dd} 日`;
+        }
+        
+        // Sync certificate dynamic preview initially
+        this.syncCertificateData();
+
+        // 5. Bind Button events if not already done
+        const restartBtn = document.getElementById('btn-restart');
+        if (restartBtn) {
+            restartBtn.onclick = () => {
+                window.location.reload();
+            };
+        }
+        
+        const printBtn = document.getElementById('btn-print-cert');
+        if (printBtn) {
+            printBtn.onclick = () => {
+                window.print();
+            };
+        }
+
+        // Default tab is rankings
+        this.switchEndgameTab('rankings');
+
+        // Show modal as flex container
+        modal.style.display = 'flex';
+    },
+
+    switchEndgameTab: function(tabName) {
+        // Toggle tab button active classes
+        const tabs = ['rankings', 'analysis', 'certificate'];
+        tabs.forEach(t => {
+            const btn = document.getElementById(`tab-btn-${t}`);
+            const panel = document.getElementById(`eg-panel-${t}`);
+            if (btn) {
+                if (t === tabName) btn.classList.add('active');
+                else btn.classList.remove('active');
+            }
+            if (panel) {
+                if (t === tabName) panel.classList.add('active');
+                else panel.classList.remove('active');
+            }
+        });
+    },
+
+    updateEndgameAnalysis: function(playerIndex) {
+        const p = window.STATE.players[playerIndex];
+        if (!p || !p.learningReport) return;
+        
+        const report = p.learningReport;
+        const scores = report.scores;
+        
+        // 1. Populate curriculum progress bars
+        const barContainer = document.getElementById('analysis-curriculum-bars');
+        if (barContainer) {
+            barContainer.innerHTML = `
+                <div class="curriculum-bar-item">
+                    <div class="curriculum-bar-label-row">
+                        <span>社會理解（公民參與、地方關係）</span>
+                        <span>${scores.socialScore}%</span>
+                    </div>
+                    <div class="curriculum-bar-bg">
+                        <div class="curriculum-bar-fill fill-social" style="width: ${scores.socialScore}%;"></div>
+                    </div>
+                </div>
+                <div class="curriculum-bar-item">
+                    <div class="curriculum-bar-label-row">
+                        <span>永續決策（資源配置、環境共生）</span>
+                        <span>${scores.sustainScore}%</span>
+                    </div>
+                    <div class="curriculum-bar-bg">
+                        <div class="curriculum-bar-fill fill-sustain" style="width: ${scores.sustainScore}%;"></div>
+                    </div>
+                </div>
+                <div class="curriculum-bar-item">
+                    <div class="curriculum-bar-label-row">
+                        <span>風險管理（天災預警、電網維修）</span>
+                        <span>${scores.riskScore}%</span>
+                    </div>
+                    <div class="curriculum-bar-bg">
+                        <div class="curriculum-bar-fill fill-risk" style="width: ${scores.riskScore}%;"></div>
+                    </div>
+                </div>
+                <div class="curriculum-bar-item">
+                    <div class="curriculum-bar-label-row">
+                        <span>資訊應用（資料解讀、營運控制）</span>
+                        <span>${scores.infoScore}%</span>
+                    </div>
+                    <div class="curriculum-bar-bg">
+                        <div class="curriculum-bar-fill fill-info" style="width: ${scores.infoScore}%;"></div>
+                    </div>
+                </div>
+                <div class="curriculum-bar-item">
+                    <div class="curriculum-bar-label-row">
+                        <span>公共溝通（地方說明、綠能民意）</span>
+                        <span>${scores.publicScore}%</span>
+                    </div>
+                    <div class="curriculum-bar-bg">
+                        <div class="curriculum-bar-fill fill-public" style="width: ${scores.publicScore}%;"></div>
+                    </div>
+                </div>
+            `;
+        }
+
+        // 2. Set SDG & ESG best achievements
+        const sdgTitle = document.getElementById('analysis-sdg-title');
+        const sdgDesc = document.getElementById('analysis-sdg-desc');
+        if (sdgTitle && sdgDesc) {
+            sdgTitle.innerText = report.bestSDG.title;
+            sdgDesc.innerText = report.bestSDG.desc;
+        }
+
+        const esgTitle = document.getElementById('analysis-esg-title');
+        const esgDesc = document.getElementById('analysis-esg-desc');
+        if (esgTitle && esgDesc) {
+            esgTitle.innerText = report.bestESG.label;
+            esgDesc.innerText = report.bestESG.desc;
+        }
+
+        // 3. Set teacher feedback comments
+        const feedbackEl = document.getElementById('analysis-feedback');
+        if (feedbackEl) {
+            feedbackEl.innerHTML = report.feedback.map(f => `<div>• ${f}</div>`).join('');
+        }
+
+        // Sync certificate layout since player selection changed
+        this.syncCertificateData();
+    },
+
+    syncCertificateData: function() {
+        const playerSelect = document.getElementById('eg-player-select');
+        const playerIndex = playerSelect ? parseInt(playerSelect.value) : 0;
+        const p = window.STATE.players[playerIndex];
+        if (!p || !p.learningReport) return;
+
+        // Get form values
+        const nameInput = document.getElementById('cert-input-name');
+        const classInput = document.getElementById('cert-input-class');
+        const dateInput = document.getElementById('cert-input-date');
+
+        const studentName = (nameInput && nameInput.value.trim()) || "＿＿＿＿";
+        const schoolClass = (classInput && classInput.value.trim()) || "＿＿＿＿";
+        const certDate = (dateInput && dateInput.value.trim()) || "＿＿ 年 ＿＿ 月 ＿＿ 日";
+
+        // Dynamic highlights
+        const report = p.learningReport;
+        const totalPower = Math.round(p.power).toLocaleString();
+        
+        const certHtml = `
+            <div class="certificate-layout">
+                <div class="cert-border-inner">
+                    <div class="cert-header">台灣綠能生存戰</div>
+                    <div class="cert-title">學習成果榮譽獎狀</div>
+                    
+                    <div class="cert-recipient-row">
+                        茲證明 <span class="cert-class-underline">${schoolClass}</span> 學生 <span class="cert-name-underline">${studentName}</span>
+                    </div>
+                    
+                    <div class="cert-body">
+                        在綠能模擬學習評量中，代表 <span class="cert-company-highlight">${p.company.name}</span> 團隊表現優異。在面對地方溝通、能源配置與極端天災威脅下，成功完成以下卓越事蹟：
+                    </div>
+                    
+                    <ul class="cert-highlights">
+                        <li><strong>SDGs 卓越面向：</strong>${report.bestSDG.title}。${report.bestSDG.desc.split('。')[0]}。</li>
+                        <li><strong>ESG 核心績效：</strong>${report.bestESG.label}。${report.bestESG.desc.split('。')[0]}。</li>
+                        <li><strong>終局電網成果：</strong>成功運作共計 ${report.cleanBuilt} 座綠能發電廠，累積產出電力高達 ${totalPower} kW。</li>
+                    </ul>
+                    
+                    <div class="cert-honor">
+                        榮獲教育學習頭銜：<span class="cert-honor-title">${report.title}</span>
+                    </div>
+                    
+                    <div class="cert-footer">
+                        <div class="cert-date">簽發日期：${certDate}</div>
+                        <div class="cert-seal-wrap">
+                            <div class="cert-seal">綠能評鑑<br>小組印</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        `;
+
+        // Populate preview container
+        const previewContainer = document.getElementById('cert-view-container');
+        if (previewContainer) {
+            previewContainer.innerHTML = certHtml;
+        }
+
+        // Populate printing container
+        const printArea = document.getElementById('certificate-print-area');
+        if (printArea) {
+            printArea.innerHTML = certHtml;
+        }
     }
 };
