@@ -1,4 +1,4 @@
-const RENDERER = window.RENDERER = {
+﻿const RENDERER = window.RENDERER = {
     mapDiv: null,
     wrapperDiv: null,
     hud: null,
@@ -13,7 +13,7 @@ const RENDERER = window.RENDERER = {
         const handDiv = document.getElementById('card-hand');
         if (!handDiv) return;
         handDiv.innerHTML = '';
-        
+
         // For demonstration, we use exactly the 5 cards from the mockup
         const demoCards = [
             window.ACTION_CARDS.find(c => c.id === 'atk_gang'),
@@ -27,15 +27,15 @@ const RENDERER = window.RENDERER = {
             if(!c) return;
             let cardDiv = document.createElement('div');
             cardDiv.className = `playing-card card-${c.type}`;
-            
+
             let typeLabel = c.type.toUpperCase();
-            
+
             cardDiv.innerHTML = `
                 <div class="card-title">${c.name}</div>
                 <div class="card-type">${typeLabel}</div>
                 <div class="card-desc">${c.desc}</div>
             `;
-            
+
             handDiv.appendChild(cardDiv);
         });
     },
@@ -44,7 +44,7 @@ const RENDERER = window.RENDERER = {
         const sidebar = document.getElementById('village-sidebar');
         if (!sidebar) return;
         sidebar.innerHTML = '';
-        
+
         window.STATE.villages.forEach(v => {
             let btn = document.createElement('button');
             btn.innerText = `🔍 ${v.name.split('(')[0]}`;
@@ -57,12 +57,12 @@ const RENDERER = window.RENDERER = {
             btn.style.borderRadius = '0.5vw';
             btn.style.cursor = 'pointer';
             btn.style.boxShadow = '0 0.2vw 0.5vw rgba(0,0,0,0.5)';
-            
+
             btn.addEventListener('click', () => {
                 this.centerOnCell(v.c, v.r);
                 this.showVillagePanel(v);
             });
-            
+
             sidebar.appendChild(btn);
         });
     },
@@ -77,10 +77,10 @@ const RENDERER = window.RENDERER = {
 
         let screenW = window.innerWidth;
         let screenH = window.innerHeight;
-        
+
         this.panX = (screenW / 2) - (leftPx * this.zoomScale);
         this.panY = (screenH / 2) - (topPx * this.zoomScale);
-        
+
         this.updateTransform();
     },
 
@@ -102,7 +102,7 @@ const RENDERER = window.RENDERER = {
         this.mapDiv = document.getElementById('map');
         this.wrapperDiv = document.getElementById('map-wrapper');
         this.hud = document.getElementById('hud');
-        
+
         this.initGrid();
         this.renderVillages();
         this.initDraggable();
@@ -117,7 +117,7 @@ const RENDERER = window.RENDERER = {
     renderVillages: function() {
         // Remove existing markers if any
         document.querySelectorAll('.village-marker').forEach(el => el.remove());
-        
+
         let cellWidth = 400 / window.MAP.cols;
         let cellHeight = 240 / window.MAP.rows;
 
@@ -130,28 +130,28 @@ const RENDERER = window.RENDERER = {
             marker.style.top = (v.r * cellHeight) + 'vw';
             marker.style.width = (v.w * cellWidth) + 'vw';
             marker.style.height = (v.h * cellHeight) + 'vw';
-            
+
             // Use village icon
             marker.style.backgroundImage = "url('assets/map_icons/village_icon.png')";
             marker.style.backgroundSize = 'cover';
             marker.style.backgroundPosition = 'center';
             marker.style.backgroundRepeat = 'no-repeat';
-            
+
             // Add subtle glow matching their specific color
             marker.style.boxShadow = `0 0 1.5vw ${v.color}`;
             marker.style.borderRadius = '0.5vw';
-            
+
             marker.style.cursor = 'pointer';
             marker.style.zIndex = '100';
-            
+
             // Add a tooltip for hover so they know which village it is
             marker.title = v.name;
-            
+
             // Add subtle pulse animation
             marker.style.transition = 'transform 0.2s';
             marker.addEventListener('mouseenter', () => marker.style.transform = 'scale(1.1)');
             marker.addEventListener('mouseleave', () => marker.style.transform = 'scale(1)');
-            
+
             // If the village is incited and support drops below 70, show the protest overlay animation
             if (v.incited && v.greenSupport < 70) {
                 let protestOverlay = document.createElement('div');
@@ -169,7 +169,7 @@ const RENDERER = window.RENDERER = {
                 protestOverlay.style.zIndex = '101';
                 marker.appendChild(protestOverlay);
             }
-            
+
             this.mapDiv.appendChild(marker);
         });
     },
@@ -198,7 +198,7 @@ const RENDERER = window.RENDERER = {
                 marker.style.boxShadow = `0 0 1vw ${p.company.color}`;
                 marker.style.zIndex = '90';
                 marker.style.cursor = 'pointer';
-                
+
                 const hqBuilding = (p.buildings || []).find(b => b.type === 'hq');
                 if (hqBuilding && hqBuilding.damaged) {
                     marker.style.filter = 'grayscale(1)';
@@ -227,12 +227,12 @@ const RENDERER = window.RENDERER = {
                     marker.style.position = 'absolute';
                     marker.style.left = (b.c * cellWidth) + 'vw';
                     marker.style.top = (b.r * cellHeight) + 'vw';
-                    
+
                     let bw = b.w || (b.type === 'pole' ? 1 : (b.type === 'solar_horiz' ? 2 : (b.type === 'solar_vert' ? 1 : 2)));
                     let bh = b.h || (b.type === 'pole' ? 1 : (b.type === 'solar_horiz' ? 1 : (b.type === 'solar_vert' ? 2 : 2)));
                     marker.style.width = (bw * cellWidth) + 'vw';
                     marker.style.height = (bh * cellHeight) + 'vw';
-                    
+
                     let bgImg = '';
                     if (b.type === 'substation') bgImg = 'substation.png';
                     else if (b.type === 'pole') bgImg = 'power_pole.png';
@@ -250,7 +250,7 @@ const RENDERER = window.RENDERER = {
                     marker.style.backgroundRepeat = 'no-repeat';
                     marker.style.zIndex = '85';
                     marker.style.cursor = 'pointer';
-                    
+
                     if (b.damaged) {
                         marker.style.filter = 'grayscale(1)';
                         marker.style.opacity = '0.7';
@@ -261,7 +261,7 @@ const RENDERER = window.RENDERER = {
                         marker.style.border = `0.15vw solid ${p.company.color}`;
                         marker.style.borderRadius = '0.3vw';
                         marker.style.boxShadow = `0 0 0.5vw ${p.company.color}`;
-                        
+
                         let led = document.createElement('div');
                         led.className = 'led-marker';
                         led.style.position = 'absolute';
@@ -305,7 +305,7 @@ const RENDERER = window.RENDERER = {
 
         window.STATE.constructions.forEach(c => {
             if (c.hideForAnim) return; // Don't render yet
-            
+
             let marker = document.createElement('div');
             marker.className = 'construction-marker';
             marker.style.position = 'absolute';
@@ -313,16 +313,16 @@ const RENDERER = window.RENDERER = {
             marker.style.top = (c.r * cellHeight) + 'vw';
             marker.style.width = (c.w * cellWidth) + 'vw';
             marker.style.height = (c.h * cellHeight) + 'vw';
-            
+
             let animFile = c.animType ? `${c.animType}.gif` : 'crew_yellow_substation_work.gif';
             marker.style.backgroundImage = `url('assets/animations/${animFile}?v=` + Date.now() + `')`;
             marker.style.backgroundSize = 'contain';
             marker.style.backgroundPosition = 'center';
             marker.style.backgroundRepeat = 'no-repeat';
             marker.style.zIndex = '95';
-            
+
             // MAGIC: Use CSS mix-blend-mode to remove white background!
-            
+
             let badge = document.createElement('div');
             badge.innerText = c.turnsLeft;
             badge.style.position = 'absolute';
@@ -348,7 +348,7 @@ const RENDERER = window.RENDERER = {
     playMoveAnimation: function(startC, startR, endC, endR, animName, onComplete) {
         let cellWidth = 400 / window.MAP.cols;
         let cellHeight = 240 / window.MAP.rows;
-        
+
         let marker = document.createElement('div');
         marker.style.position = 'absolute';
         marker.style.left = (startC * cellWidth) + 'vw';
@@ -362,10 +362,10 @@ const RENDERER = window.RENDERER = {
         marker.style.zIndex = '105';
         marker.style.transition = 'left 1.5s linear, top 1.5s linear';
         this.mapDiv.appendChild(marker);
-        
+
         // Trigger reflow
         marker.getBoundingClientRect();
-        
+
         setTimeout(() => {
             marker.style.left = (endC * cellWidth) + 'vw';
             marker.style.top = (endR * cellHeight) + 'vw';
@@ -392,7 +392,7 @@ const RENDERER = window.RENDERER = {
     initGrid: function() {
         if (!this.mapDiv) return;
         document.querySelectorAll('#map .grid-cell').forEach(el => el.remove());
-        
+
         let cellWidth = 400 / window.MAP.cols;
         let cellHeight = 240 / window.MAP.rows;
 
@@ -507,7 +507,7 @@ const RENDERER = window.RENDERER = {
         const vw = window.innerWidth / 100;
         const mapWidth = 40 * 10 * vw * this.zoomScale;
         const mapHeight = 24 * 10 * vw * this.zoomScale;
-        
+
         const minX = window.innerWidth - mapWidth - (window.innerWidth * 0.1);
         const maxX = window.innerWidth * 0.1;
         const minY = window.innerHeight - mapHeight - (window.innerHeight * 0.1);
@@ -528,7 +528,7 @@ const RENDERER = window.RENDERER = {
         }
 
         this.wrapperDiv.style.transform = `translate(${this.panX}px, ${this.panY}px) scale(${this.zoomScale})`;
-        
+
         // Inverse scaling for labels
         const invScale = 1 / this.zoomScale;
         document.querySelectorAll('.village-label').forEach(lbl => {
@@ -553,8 +553,8 @@ const RENDERER = window.RENDERER = {
 
     centerOnHQ: function(player) {
         if (!player || !player.hq) return;
-        
-        let cellVw = 10; 
+
+        let cellVw = 10;
         let pxPerVw = window.innerWidth / 100;
         let hqLeft = player.hq.c * cellVw * pxPerVw;
         let hqTop = player.hq.r * cellVw * pxPerVw;
@@ -563,10 +563,10 @@ const RENDERER = window.RENDERER = {
 
         let screenW = window.innerWidth;
         let screenH = window.innerHeight;
-        
+
         this.panX = (screenW / 2) - (hqLeft * this.zoomScale);
         this.panY = (screenH / 2) - (hqTop * this.zoomScale);
-        
+
         this.updateTransform();
     },
 
@@ -575,7 +575,7 @@ const RENDERER = window.RENDERER = {
         const container = document.getElementById('hand-container-new');
         if (!container) return;
         container.innerHTML = '';
-        
+
         if (!player) return;
 
         // Update current player name in dashboard header
@@ -591,7 +591,7 @@ const RENDERER = window.RENDERER = {
             cardDiv.className = 'card-ui';
             cardDiv.classList.add('card-type-' + card.type);
             cardDiv.dataset.uid = card.uid;
-            
+
             // Check if selected for staging
             if (window.STATE.pendingCardPlay && window.STATE.pendingCardPlay.card.uid === card.uid) {
                 cardDiv.classList.add('selected');
@@ -616,7 +616,7 @@ const RENDERER = window.RENDERER = {
         const stagingArea = document.getElementById('card-staging-area');
         if (stagingArea) {
             stagingArea.innerHTML = '';
-            
+
             // Slots: 0, 1, 2 for Action/PR/Atk/Buff; 3, 4 for Defense
             const activeActions = player.activeCards.filter(a => a.card.type !== 'def');
             const activeDefs = player.activeCards.filter(a => a.card.type === 'def');
@@ -656,7 +656,7 @@ const RENDERER = window.RENDERER = {
                      slotDiv.style.backgroundRepeat = 'no-repeat';
                      slotDiv.style.backgroundPosition = 'center';
                      slotDiv.style.border = `0.2vw solid ${player.company.color}`;
-                     
+
                      // Show target info if it has one
                      if (activeCardObj.targetId !== null && activeCardObj.targetId !== undefined) {
                          let targetName = '目標';
@@ -667,7 +667,7 @@ const RENDERER = window.RENDERER = {
                              const targetP = window.STATE.players[activeCardObj.targetId];
                              if (targetP) targetName = targetP.company.name;
                          }
-                         
+
                          let badge = document.createElement('div');
                          badge.innerText = targetName;
                          badge.style.position = 'absolute';
@@ -696,14 +696,14 @@ const RENDERER = window.RENDERER = {
         document.getElementById('vp-pop').innerText = village.pop;
         document.getElementById('vp-happiness').innerText = village.happiness;
         document.getElementById('vp-green').innerText = village.greenSupport;
-        
+
         let infHtml = '';
         window.STATE.players.forEach(p => {
             const inf = village.influences[p.index] || 0;
             infHtml += `<div style="color:${p.company.color}">${p.company.name}: ${inf}%</div>`;
         });
         if (infHtml === '') infHtml = '無公司進駐';
-        
+
         const currentPlayer = window.STATE.players[window.STATE.currentPlayerIndex];
         if (currentPlayer) {
             const dp = currentPlayer.darknessPoints !== undefined ? currentPlayer.darknessPoints : 1;
@@ -724,17 +724,22 @@ const RENDERER = window.RENDERER = {
         document.getElementById('current-year').innerText = window.STATE.year || 1;
         document.getElementById('current-month').innerText = window.STATE.month;
         document.getElementById('current-week').innerText = window.STATE.week;
-        
+
         const dayMap = {1:'一', 2:'二', 3:'三', 4:'四', 5:'五', 6:'六', 7:'日'};
         const currentDaySpan = document.getElementById('current-day');
         if (currentDaySpan) {
             currentDaySpan.innerText = '星期' + (dayMap[window.STATE.dayOfWeek] || '一');
         }
-        
+
         const weatherMap = {
             'sun': '晴天',
+            'cloudy': '多雲',
+            'rain': '雨天',
             'heavy_rain': '豪雨',
-            'storm': '颱風'
+            'storm': '颱風',
+            'typhoon': '颱風',
+            'monsoon_ne': '東北季風',
+            'monsoon_sw': '西南季風'
         };
         const currentWeatherSpan = document.getElementById('current-weather');
         if (currentWeatherSpan) {
@@ -744,13 +749,13 @@ const RENDERER = window.RENDERER = {
         // Render all active players status in hud-details
         const hudDetails = document.getElementById('hud-details');
         if (hudDetails) {
-            let html = '<table style="width:100%; border-collapse:collapse; font-size:0.8vw; color:#fff; text-align:left; margin-top:0.5vw;">';
-            html += '<tr style="border-bottom:1px solid #555; color:#ffcc00;"><th style="padding:0.2vw;">公司</th><th style="padding:0.2vw;">資金</th><th style="padding:0.2vw;">耐久</th><th style="padding:0.2vw;">盈餘</th><th style="padding:0.2vw;">黑暗</th></tr>';
-            
+            let html = '<table style="width:100%; border-collapse:collapse; font-size:1.1vw; color:#fff; text-align:left; margin-top:0.5vw;">';
+            html += '<tr style="border-bottom:1px solid #555; color:#ffcc00;"><th style="padding:0.2vw;">公司</th><th style="padding:0.2vw;">資金</th><th style="padding:0.2vw;">綠電</th><th style="padding:0.2vw;">耐久</th><th style="padding:0.2vw;">盈餘</th><th style="padding:0.2vw;">黑暗</th></tr>';
+
             window.STATE.players.forEach(p => {
                 const isCurrent = player && p.index === player.index;
                 const borderStyle = isCurrent ? 'border: 2px solid #fff; background:rgba(255,255,255,0.15);' : '';
-                
+
                 let avgHealth = Math.round(((p.hqHealth !== undefined ? p.hqHealth : 100) + (p.facilityHealth !== undefined ? p.facilityHealth : 100)) / 2);
                 let netProfit = p.lastNetProfit !== undefined ? p.lastNetProfit : -200;
                 let netProfitText = netProfit >= 0 ? `+${netProfit}` : `${netProfit}`;
@@ -759,10 +764,11 @@ const RENDERER = window.RENDERER = {
 
                 html += `<tr style="${borderStyle} cursor:pointer;" onclick="event.stopPropagation(); window.RENDERER.showPlayerDetails(${p.index});">
                     <td style="padding:0.3vw; color:${p.company.color}; display:flex; align-items:center; gap:0.2vw; white-space:nowrap;">
-                        <img src="${p.company.logo}" style="width:1vw; height:1vw; object-fit:contain;">
+                        <img src="${p.company.logo}" style="width:1.2vw; height:1.2vw; object-fit:contain;">
                         ${p.company.name}
                     </td>
                     <td style="padding:0.3vw;">${p.money}G</td>
+                    <td style="padding:0.3vw; color:#00ffcc; font-weight:bold;">${p.power || 0} kW</td>
                     <td style="padding:0.3vw; color:${avgHealth > 70 ? '#00ff00' : (avgHealth > 40 ? '#ffcc00' : '#ff3333')}">${avgHealth}%</td>
                     <td style="padding:0.3vw; color:${netColor};">${netProfitText}G</td>
                     <td style="padding:0.3vw; color:#a64dff; font-weight:bold;">${dp}/10</td>
@@ -794,6 +800,9 @@ const RENDERER = window.RENDERER = {
         let incineratorCount = (p.buildings || []).filter(b => b.type === 'incinerator').length;
         let poleCount = (p.buildings || []).filter(b => b.type === 'pole').length;
         let towerCount = (p.buildings || []).filter(b => b.type === 'tower').length;
+
+        // Calculate and update the player's total green power capacity (in kW)
+        p.power = (solarCount * 100) + (windCount * 200) + (offshoreCount * 500) + (incineratorCount * 300);
 
         // Weather multipliers
         let wSolar = 1.0;
@@ -890,10 +899,10 @@ const RENDERER = window.RENDERER = {
 
         const localCrewSalary = (p.localCrews || 0) * 300;
         const foreignCrewSalary = (p.foreignCrews || 0) * 800;
-        const crewSalaryText = localCrewSalary + foreignCrewSalary > 0 
-            ? `<br>👷 工班薪資：<span style="color:#ff4d4d;">-${localCrewSalary + foreignCrewSalary} G</span> (本地:${p.localCrews || 0} | 外國:${p.foreignCrews || 0})` 
+        const crewSalaryText = localCrewSalary + foreignCrewSalary > 0
+            ? `<br>👷 工班薪資：<span style="color:#ff4d4d;">-${localCrewSalary + foreignCrewSalary} G</span> (本地:${p.localCrews || 0} | 外國:${p.foreignCrews || 0})`
             : '';
-        const smartGridText = finance.smartGridIncome > 0 
+        const smartGridText = finance.smartGridIncome > 0
             ? ` | 智慧電網:<span style="color:#00ff00;">+${finance.smartGridIncome} G</span>`
             : '';
 
@@ -1008,6 +1017,65 @@ const RENDERER = window.RENDERER = {
         document.getElementById('player-details-popup').style.display = 'none';
     },
 
+    showShop: function() {
+        const player = window.STATE.players[window.STATE.currentPlayerIndex];
+        if (!player || player.isAI) return;
+
+        document.getElementById('shop-player-money').innerText = player.money;
+
+        const listDiv = document.getElementById('shop-cards-list');
+        if (listDiv) {
+            listDiv.innerHTML = '';
+            listDiv.style.gridTemplateColumns = 'repeat(4, 1fr)';
+
+            const shopCards = window.ACTION_CARDS.filter(c => c.type === 'def' || c.type === 'pr');
+            // Sort to place defense cards first, then persuasion (PR) cards
+            shopCards.sort((a, b) => {
+                if (a.type === b.type) return 0;
+                return a.type === 'def' ? -1 : 1;
+            });
+
+            shopCards.forEach(c => {
+                const cost = window.getCardCost(c);
+
+                const cardEl = document.createElement('div');
+                cardEl.className = 'ui-panel';
+                cardEl.style = 'background: #000055; border: 2px solid #fff; padding: 0.8vw; text-align: center; display: flex; flex-direction: column; align-items: center; justify-content: space-between; gap: 0.4vw; box-sizing: border-box;';
+
+                cardEl.innerHTML = `
+                    <div style="font-weight: bold; font-size: 1vw; color: #ffcc00; margin-bottom: 0.2vw; height: 2.2vw; display: flex; align-items: center; justify-content: center;">${c.name}</div>
+                    <div style="width: 7vw; height: 10.5vw; background-image: url('assets/${c.img}'); background-size: cover; border: 2px solid #fff; border-radius: 0.5vw; margin-bottom: 0.3vw;"></div>
+                    <div style="font-size: 0.8vw; color: #fff; height: 3.5vw; display: flex; align-items: center; justify-content: center; line-height: 1.3;">${c.desc}</div>
+                    <div style="font-weight: bold; font-size: 0.95vw; color: #ffd700; margin-top: 0.3vw;">價格: ${cost} G</div>
+                    <button class="hud-action-btn" style="background: ${player.money >= cost ? '#4CAF50' : '#888'}; color: #fff; border: 1px solid #fff; width: 95%; margin: 0.3vw auto 0 auto; font-size: 0.9vw; padding: 0.3vw 0;" ${player.money < cost ? 'disabled' : ''} onclick="window.RENDERER.buyCardFromShop('${c.id}')">
+                        ${player.money >= cost ? '購買' : '資金不足'}
+                    </button>
+                `;
+                listDiv.appendChild(cardEl);
+            });
+        }
+
+        document.getElementById('card-shop-modal').style.display = 'flex';
+    },
+
+    hideShop: function() {
+        document.getElementById('card-shop-modal').style.display = 'none';
+    },
+
+    buyCardFromShop: function(cardId) {
+        const player = window.STATE.players[window.STATE.currentPlayerIndex];
+        if (!player || player.isAI) return;
+
+        const success = window.ENGINE.buyCard(player, cardId);
+        if (success) {
+            // Update HUD & Hand & Shop
+            this.updateHUD(player);
+            this.renderHand(player);
+            this.showShop(); // Refresh shop display (to update money and buttons)
+            alert(`成功購買【${window.ACTION_CARDS.find(c=>c.id===cardId).name}】，已置入手牌區！`);
+        }
+    },
+
     repairPlayer: function(playerIndex) {
         const p = window.STATE.players[playerIndex];
         if (!p || p.money < 500) return;
@@ -1015,7 +1083,7 @@ const RENDERER = window.RENDERER = {
         p.money -= 500;
         p.hqHealth = 100;
         p.facilityHealth = 100;
-        
+
         if (p.hq) {
             this.playMoveAnimation(p.hq.c - 1, p.hq.r, p.hq.c, p.hq.r, 'crew_yellow_line_repair', () => {
                 alert(`${p.company.name} 總部與設施維修完成！`);
@@ -1031,10 +1099,10 @@ const RENDERER = window.RENDERER = {
 
     spawnAttackEffect: function(type, targetPlayer) {
         if (!targetPlayer || !targetPlayer.hq) return;
-        
+
         let mapDiv = document.getElementById('map');
         if(!mapDiv) return;
-        
+
         let cellWidth = 400 / window.MAP.cols;
         let cellHeight = 240 / window.MAP.rows;
         let left = targetPlayer.hq.c * cellWidth;
@@ -1047,6 +1115,26 @@ const RENDERER = window.RENDERER = {
             el.style.top = top + 'vw';
             mapDiv.appendChild(el);
             setTimeout(() => el.remove(), 2000);
+        } else if (type === 'atk_fire') {
+            // Spawn 25 fire particles randomly around the target player's 2x2 HQ
+            let count = 25;
+            for(let i=0; i<count; i++) {
+                let el = document.createElement('div');
+                el.className = 'anim-fire-particle';
+                let offsetX = Math.random() * cellWidth * 1.8;
+                let offsetY = Math.random() * cellHeight * 1.8;
+                el.style.left = (left + offsetX) + 'vw';
+                el.style.top = (top + offsetY) + 'vw';
+                el.style.animationDelay = (Math.random() * 1.5) + 's';
+
+                // Randomize particle size slightly
+                let size = 0.8 + Math.random() * 1.0;
+                el.style.width = size + 'vw';
+                el.style.height = size + 'vw';
+
+                mapDiv.appendChild(el);
+                setTimeout(() => el.remove(), 3000);
+            }
         } else {
             let count = 3 + Math.floor(Math.random() * 3);
             for(let i=0; i<count; i++) {
@@ -1066,7 +1154,7 @@ const RENDERER = window.RENDERER = {
     setWeatherOverlay: function(weatherType) {
         const overlay = document.getElementById('weather-overlay');
         if (!overlay) return;
-        
+
         if (weatherType === 'sun') {
             overlay.style.backgroundImage = "url('assets/climate/sun.png')";
             overlay.style.backgroundSize = "15vw 15vw";
@@ -1099,7 +1187,7 @@ const RENDERER = window.RENDERER = {
     hireLocalCrew: function(playerIndex) {
         const p = window.STATE.players[playerIndex];
         if (!p || p.money < 500 || (p.localCrews || 0) >= 2) return;
-        
+
         p.money -= 500;
         p.localCrews = (p.localCrews || 0) + 1;
         alert(`${p.company.name} 成功聘請 1 名本地工班（花費 500G，每月薪資支出增加 300G）！`);
@@ -1110,17 +1198,17 @@ const RENDERER = window.RENDERER = {
     dismissLocalCrew: function(playerIndex) {
         const p = window.STATE.players[playerIndex];
         if (!p || (p.localCrews || 0) <= 0) return;
-        
+
         if (confirm(`確定要解聘 1 名本地工班嗎？\n這會使本公司在所有村落的信任度（影響力）降低 10%！`)) {
             p.localCrews = Math.max(0, p.localCrews - 1);
-            
+
             // Decrease influence in all villages by 10%
             window.STATE.villages.forEach(v => {
                 if (v.influences) {
                     v.influences[p.index] = Math.max(0, (v.influences[p.index] || 0) - 10);
                 }
             });
-            
+
             alert(`${p.company.name} 已解聘 1 名本地工班！各村落對您的信任度下降了 10%。`);
             this.showPlayerDetails(playerIndex);
             this.updateHUD(p);
@@ -1141,7 +1229,7 @@ const RENDERER = window.RENDERER = {
         const rankingsList = document.getElementById('rankings-list');
         if (rankingsList) {
             rankingsList.innerHTML = '';
-            
+
             // Sort players by power desc
             const sortedPlayers = [...window.STATE.players].sort((a, b) => b.power - a.power);
             sortedPlayers.forEach((p, idx) => {
@@ -1151,13 +1239,13 @@ const RENDERER = window.RENDERER = {
                     rowStyle = 'background: rgba(255, 215, 0, 0.15); font-weight: bold; border: 1px solid gold;';
                 }
                 tr.style = rowStyle;
-                
+
                 // Rank medal/number
                 let rankText = idx + 1;
                 if (idx === 0) rankText = '🥇';
                 else if (idx === 1) rankText = '🥈';
                 else if (idx === 2) rankText = '🥉';
-                
+
                 tr.innerHTML = `
                     <td style="padding: 0.8vw; text-align: center; font-size: 1.2rem;">${rankText}</td>
                     <td style="padding: 0.8vw; text-align: left; color: ${p.company.color || '#fff'}; font-size: 1.2rem;">
@@ -1200,7 +1288,7 @@ const RENDERER = window.RENDERER = {
             const dd = today.getDate();
             dateInput.value = `${yy} 年 ${mm} 月 ${dd} 日`;
         }
-        
+
         // Sync certificate dynamic preview initially
         this.syncCertificateData();
 
@@ -1211,7 +1299,7 @@ const RENDERER = window.RENDERER = {
                 window.location.reload();
             };
         }
-        
+
         const printBtn = document.getElementById('btn-print-cert');
         if (printBtn) {
             printBtn.onclick = () => {
@@ -1246,10 +1334,10 @@ const RENDERER = window.RENDERER = {
     updateEndgameAnalysis: function(playerIndex) {
         const p = window.STATE.players[playerIndex];
         if (!p || !p.learningReport) return;
-        
+
         const report = p.learningReport;
         const scores = report.scores;
-        
+
         // 1. Populate curriculum progress bars
         const barContainer = document.getElementById('analysis-curriculum-bars');
         if (barContainer) {
@@ -1338,38 +1426,38 @@ const RENDERER = window.RENDERER = {
         const classInput = document.getElementById('cert-input-class');
         const dateInput = document.getElementById('cert-input-date');
 
-        const studentName = (nameInput && nameInput.value.trim()) || "＿＿＿＿";
-        const schoolClass = (classInput && classInput.value.trim()) || "＿＿＿＿";
-        const certDate = (dateInput && dateInput.value.trim()) || "＿＿ 年 ＿＿ 月 ＿＿ 日";
+        const studentName = (nameInput && typeof nameInput.value === 'string' ? nameInput.value.trim() : '') || "\u3000\u3000\u3000";
+        const schoolClass = (classInput && typeof classInput.value === 'string' ? classInput.value.trim() : '') || "\u3000\u3000\u3000";
+        const certDate = (dateInput && typeof dateInput.value === 'string' ? dateInput.value.trim() : '') || "\u3000\u5e74\u3000\u6708\u3000\u65e5";
 
         // Dynamic highlights
         const report = p.learningReport;
         const totalPower = Math.round(p.power).toLocaleString();
-        
+
         const certHtml = `
             <div class="certificate-layout">
                 <div class="cert-border-inner">
                     <div class="cert-header">台灣綠能生存戰</div>
                     <div class="cert-title">學習成果榮譽獎狀</div>
-                    
+
                     <div class="cert-recipient-row">
                         茲證明 <span class="cert-class-underline">${schoolClass}</span> 學生 <span class="cert-name-underline">${studentName}</span>
                     </div>
-                    
+
                     <div class="cert-body">
                         在綠能模擬學習評量中，代表 <span class="cert-company-highlight">${p.company.name}</span> 團隊表現優異。在面對地方溝通、能源配置與極端天災威脅下，成功完成以下卓越事蹟：
                     </div>
-                    
+
                     <ul class="cert-highlights">
                         <li><strong>SDGs 卓越面向：</strong>${report.bestSDG.title}。${report.bestSDG.desc.split('。')[0]}。</li>
                         <li><strong>ESG 核心績效：</strong>${report.bestESG.label}。${report.bestESG.desc.split('。')[0]}。</li>
                         <li><strong>終局電網成果：</strong>成功運作共計 ${report.cleanBuilt} 座綠能發電廠，累積產出電力高達 ${totalPower} kW。</li>
                     </ul>
-                    
+
                     <div class="cert-honor">
                         榮獲教育學習頭銜：<span class="cert-honor-title">${report.title}</span>
                     </div>
-                    
+
                     <div class="cert-footer">
                         <div class="cert-date">簽發日期：${certDate}</div>
                         <div class="cert-seal-wrap">

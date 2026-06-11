@@ -86,6 +86,15 @@ const EVENTS = window.EVENTS = {
             });
         }
 
+        const btnOpenShop = document.getElementById('btn-open-shop');
+        if (btnOpenShop) {
+            btnOpenShop.addEventListener('click', () => {
+                if (window.RENDERER && typeof window.RENDERER.showShop === 'function') {
+                    window.RENDERER.showShop();
+                }
+            });
+        }
+
         document.getElementById('btn-restart').addEventListener('click', () => {
             window.location.href = 'index.html'; 
         });
@@ -209,6 +218,7 @@ const EVENTS = window.EVENTS = {
             } else if (e.target.id === 'btn-action-endturn') {
                 window.EVENTS.exitBuildMode(false);
                 const player = window.STATE.players[window.STATE.currentPlayerIndex];
+                if (window.AUDIO_SYNTH) window.AUDIO_SYNTH.playDingDing();
                 window.ENGINE.resolveTurn(player);
             }
         });

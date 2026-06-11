@@ -1,4 +1,4 @@
-(function () {
+﻿(function () {
     if (window.NEWS_SYSTEM) return;
 
     const NEWSPAPER_ROOT = 'assets/newspaper/';
@@ -330,7 +330,7 @@
         const overlay = document.getElementById('news-overlay');
         if (overlay) overlay.style.display = 'none';
         state.showing = false;
-        
+
         const hasNext = state.queue.length > 0;
         if (!hasNext) {
             if (typeof window.NEWS_SYSTEM.onClose === 'function') {
@@ -339,7 +339,7 @@
                 cb();
             }
         }
-        
+
         setTimeout(maybeShowNext, 50);
     }
 
@@ -377,9 +377,41 @@
         // Clear for next month
         window.STATE.monthlyEvents = [];
 
+        // Strategy detection
+        let maxSolarPlayer = null;
+        let maxSolarCount = -1;
+        let maxWindPlayer = null;
+        let maxWindCount = -1;
+        let maxDarkPlayer = null;
+        let maxDarkPoints = -1;
+        let maxMoneyPlayer = null;
+        let maxMoneyVal = -1;
+
+        window.STATE.players.forEach(p => {
+            const solarCount = (p.buildings || []).filter(b => b.type === 'solar_horiz' || b.type === 'solar_vert').length;
+            const windCount = (p.buildings || []).filter(b => b.type === 'wind_onshore' || b.type === 'wind_offshore').length;
+
+            if (solarCount > maxSolarCount) {
+                maxSolarCount = solarCount;
+                maxSolarPlayer = p;
+            }
+            if (windCount > maxWindCount) {
+                maxWindCount = windCount;
+                maxWindPlayer = p;
+            }
+            if ((p.darknessPoints || 0) > maxDarkPoints) {
+                maxDarkPoints = p.darknessPoints || 0;
+                maxDarkPlayer = p;
+            }
+            if (p.money > maxMoneyVal) {
+                maxMoneyVal = p.money;
+                maxMoneyPlayer = p;
+            }
+        });
+
         let key = 'cat_rescue';
-        let title = '綠能公司員工愛心救貓';
-        let body = '本月風平浪靜，無任何重大糾紛或天災。綠能公司員工在巡檢設備途中，順利救下受困高處的流浪貓，居民大讚溫馨。';
+        let title = '綠能公司巡檢愛心救貓 溫馨傳遍地方';
+        let body = '本月風平浪靜，無任何重大糾紛或天災。綠電大廠工程團隊在巡檢設備途中，順利救下一隻受困於高壓電線桿上的流浪貓。村民大讚溫馨，表示這展現了企業社會責任的溫暖一面。';
 
         if (events.length > 0) {
             // Check priorities
@@ -398,44 +430,45 @@
 
             if (hasTyphoon) {
                 key = 'typhoon_devastates_village';
-                title = '天災襲擊：颱風重創中南部';
-                body = '本月強烈颱風夾帶豪雨襲擊地方，造成多處電網受損與發電設施停擺，各家公司正面臨嚴峻的修復考驗。';
+                title = '天災突襲：強颱夾豪雨重創中南部地區';
+                body = '本月強烈颱風夾帶驚人雨量橫掃中南部，造成電網大範圍受損與發電設施停擺。各家綠能大廠正全力搶修設備以恢復供電。';
             } else if (hasQuake) {
                 key = 'green_power_restores_hope';
-                title = '地震災害：設施搶修中';
-                body = '本月突發強烈地震，導致部分地面設施與總部耐久度受損，各公司工程團隊已全面出動，力求儘速重建供電希望。';
+                title = '震災重創基礎設施 綠電搶修重建希望';
+                body = '強烈地震突襲，導致多個變電所與總部結構受損。各大公司工程團隊已連夜出動進行維護，力求在最短時間內恢復正常電網運作。';
             } else if (hasIncinerator) {
+                // Find if a player built an incinerator or got hit by atk_fire
+                const incBuildEvent = events.find(e => e.id === 'incinerator');
+                const fireEvent = events.find(e => e.id === 'atk_fire');
+                const pName = incBuildEvent ? incBuildEvent.playerName : (fireEvent ? fireEvent.playerName : (maxSolarPlayer ? maxSolarPlayer.company.name : '綠能大廠'));
+
                 key = 'waste_incinerator_sparks_outrage';
-                title = '綠能爭議：焚化系統引發爭議';
-                body = '本月因垃圾焚化廠的興建或相關人為攻擊破壞，引發居民與環保人士強烈反彈，綠能大廠信譽面臨嚴峻挑戰。';
+                title = `綠能爭議：垃圾焚化系統引發地方高度反彈`;
+                body = `本月因【${pName}】興建垃圾焚化系統，在地方引發軒然大波。周邊村民抗議潛在空氣污染與環境危害，部分激進人士甚至發動人為攻擊與縱火破壞，信譽面臨嚴峻挑戰。`;
             } else if (hasProtest) {
                 key = 'green_power_project_under_fire';
                 title = '地方抗爭：反對綠電計畫聲浪高漲';
-                body = '本月因地方居民發動環保抗爭或工程抵制，多處施工進度受阻，開發案在噪音與景觀上面臨重重考驗。';
-            } else if (hasRumorNew) {
-                key = 'battery_facility_health_concerns';
-                title = '儲能設施健康疑慮';
-                body = '本月因對手散播流言，引發居民對儲能設施低頻嗡鳴與健康危害的疑慮，要求進行相關檢測與說明。';
-            } else if (hasRumorAtk) {
+                body = '本月因地方居民發動大規模環保抗爭、土地爭議或工程抵制，多處工地施工進度嚴重受阻，開發案在噪音與景觀上面臨考驗。';
+            } else if (hasRumorNew || hasRumorAtk) {
                 key = 'storage_facility_hum_and_health_concerns';
                 title = '輿論危機：嗡鳴聲與健康疑慮';
-                body = '本月因對手流言散播，引發周邊居民對儲能設施低頻嗡鳴與健康危害的疑慮，地方信任度大幅動搖。';
+                body = '本月因對手散播流言，引發周邊居民對儲能設施低頻嗡鳴與電磁波健康危害的質疑，地方信任度大跌，企業急需召開公聽會澄清。';
             } else if (hasSmart) {
                 key = 'energy_storage_boosts_village_income';
-                title = '儲能提升村落收入';
-                body = '社區引進儲能與屋頂光電科技，居民開始分享售電收益，地方財政大幅改善。';
+                title = '科技升級：儲能提升村落收入';
+                body = '社區成功引進微電網智慧儲能與屋頂光電，居民透過售電共享能源轉型收益，大幅提升社區總體信心與地方財政。';
             } else if (hasSubstation) {
                 key = 'energy_storage_powers_prosperity';
-                title = '科技升級：智慧電網帶動繁榮';
-                body = '本月引進智慧電網與屋頂光電科技，不僅穩定區域電網，更讓合作村落分享售電紅利，帶動地方售電繁榮。';
+                title = '智慧變電基礎設施完工 帶動地方繁榮';
+                body = '本月智慧型變電所順利併網發電，不僅大幅提升輸電品質與電網韌性，亦帶動周邊城鄉的用電與發電繁榮。';
             } else if (hasPR) {
                 key = 'clean_energy_benefits_community';
-                title = '地方回饋：綠能深入社區';
-                body = '本月各公司大張旗鼓召開社區說明會並推動綠化回饋工程，積極輔導地方就業，成功獲得居民的大力支持。';
+                title = '地方回饋：綠能深入社區共享利多';
+                body = '本月各大綠電公司召開多場社區說明會並推動社區綠化與就業回饋，透過誠意溝通成功獲得多數村民的支持。';
             } else if (hasNewGeneration) {
                 key = 'renewable_future_announcement';
-                title = '再生能源計畫宣布';
-                body = '新一波太陽能與風電計畫公開，重機具與開發案大舉推進，地方對未來充滿期待與討論。';
+                title = '再生能源擴建計畫宣布 開發大步推動';
+                body = '新一波大型陸域風力、海上風能與太陽光電興建計畫正式啟動。隨著重機具進場，綠電產能預計將在未來大幅攀升。';
             } else if (hasBuff) {
                 key = 'green_power_brings_prosperity';
                 title = '產業利多：綠能開發穩步前行';

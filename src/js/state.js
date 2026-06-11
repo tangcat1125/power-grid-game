@@ -1,3 +1,120 @@
+﻿// Custom Alert Dialog System
+if (typeof window !== 'undefined' && typeof document !== 'undefined' && typeof navigator !== 'undefined') {
+    const isBrowser = typeof window.document !== 'undefined' && typeof window.alert === 'function';
+    if (isBrowser) {
+        window.customAlertQueue = [];
+        window.originalAlert = window.alert;
+        window.alert = function(message) {
+            window.customAlertQueue.push(message);
+            if (!document.getElementById('custom-alert-modal') || document.getElementById('custom-alert-modal').style.display !== 'flex') {
+                window.showNextCustomAlert();
+            }
+        };
+
+        window.showNextCustomAlert = function() {
+            if (window.customAlertQueue.length === 0) return;
+            const message = window.customAlertQueue[0];
+
+            let modal = document.getElementById('custom-alert-modal');
+            if (!modal) {
+                modal = document.createElement('div');
+                modal.id = 'custom-alert-modal';
+                modal.style.position = 'fixed';
+                modal.style.top = '0';
+                modal.style.left = '0';
+                modal.style.width = '100vw';
+                modal.style.height = '100vh';
+                modal.style.background = 'rgba(0, 0, 0, 0.75)';
+                modal.style.zIndex = '9999';
+                modal.style.display = 'none';
+                modal.style.justifyContent = 'center';
+                modal.style.alignItems = 'center';
+
+                const content = document.createElement('div');
+                content.style.background = '#071121';
+                content.style.border = '3px solid #f7d84b';
+                content.style.borderRadius = '16px';
+                content.style.width = '520px';
+                content.style.maxWidth = '90vw';
+                content.style.padding = '24px';
+                content.style.boxShadow = '0 20px 60px rgba(0,0,0,0.6)';
+                content.style.textAlign = 'center';
+                content.style.color = '#fff7b0';
+                content.style.fontFamily = '"Microsoft JhengHei", "Noto Sans TC", sans-serif';
+
+                const titleEl = document.createElement('h3');
+                titleEl.id = 'custom-alert-title';
+                titleEl.style.marginTop = '0';
+                titleEl.style.fontSize = '26px';
+                titleEl.style.color = '#f7d84b';
+                titleEl.style.borderBottom = '2px solid #f7d84b';
+                titleEl.style.paddingBottom = '8px';
+                titleEl.style.fontWeight = 'bold';
+                titleEl.style.textShadow = '1px 1px 3px rgba(0,0,0,0.5)';
+
+                const messageEl = document.createElement('p');
+                messageEl.id = 'custom-alert-message';
+                messageEl.style.fontSize = '20px';
+                messageEl.style.margin = '24px 0';
+                messageEl.style.lineHeight = '1.6';
+                messageEl.style.whiteSpace = 'pre-wrap';
+                messageEl.style.textAlign = 'left';
+                messageEl.style.color = '#d8e3ff';
+
+                const btn = document.createElement('button');
+                btn.id = 'custom-alert-btn';
+                btn.innerText = '確定';
+                btn.style.background = '#f7d84b';
+                btn.style.color = '#071121';
+                btn.style.border = 'none';
+                btn.style.padding = '12px 40px';
+                btn.style.fontSize = '20px';
+                btn.style.fontWeight = 'bold';
+                btn.style.borderRadius = '8px';
+                btn.style.cursor = 'pointer';
+                btn.style.transition = 'background 0.2s, transform 0.1s';
+
+                btn.onmouseenter = () => btn.style.background = '#ffe566';
+                btn.onmouseleave = () => btn.style.background = '#f7d84b';
+                btn.onmousedown = () => btn.style.transform = 'scale(0.95)';
+                btn.onmouseup = () => btn.style.transform = 'scale(1)';
+
+                btn.addEventListener('click', () => {
+                    modal.style.display = 'none';
+                    window.customAlertQueue.shift();
+                    setTimeout(() => {
+                        window.showNextCustomAlert();
+                    }, 50);
+                });
+
+                content.appendChild(titleEl);
+                content.appendChild(messageEl);
+                content.appendChild(btn);
+                modal.appendChild(content);
+                document.body.appendChild(modal);
+            }
+
+            const titleEl = document.getElementById('custom-alert-title');
+            let title = '系統提示';
+            if (message.includes('每週事件') || message.includes('【每週事件】') || message.includes('抽中並翻開')) {
+                title = '每週事件';
+            } else if (message.includes('建造') || message.includes('興建') || message.includes('工班') || message.includes('工程')) {
+                title = '工程建造';
+            } else if (message.includes('防禦') || message.includes('抵免') || message.includes('抵銷')) {
+                title = '卡牌防禦';
+            } else if (message.includes('資金不足') || message.includes('餘額不足')) {
+                title = '餘額不足';
+            }
+            titleEl.innerText = title;
+
+            const messageEl = document.getElementById('custom-alert-message');
+            messageEl.innerText = message;
+
+            modal.style.display = 'flex';
+        };
+    }
+}
+
 const STATE = window.STATE = {
     phase: 'setup', // 'setup', 'playing', or 'simulation'
     turnCount: 0,
@@ -13,7 +130,7 @@ const STATE = window.STATE = {
     constructions: [],
     transmissionProjects: [],
     monthlyEvents: [],
-    
+
     villages: [
         { id: 0, name: '北村(貓貓)', pop: 300, sec: 80, happiness: 50, greenSupport: 50, influences: [0,0,0,0,0,0], c: 17, r: 0, w: 2, h: 2, color: 'rgba(0, 255, 0, 0.7)', incited: false },
         { id: 1, name: '牡蠣村(海邊)', pop: 400, sec: 80, happiness: 50, greenSupport: 50, influences: [0,0,0,0,0,0], c: 4, r: 20, w: 2, h: 2, color: 'rgba(50, 50, 255, 0.7)', incited: false },
@@ -38,7 +155,7 @@ const MAP = window.MAP = {
     cols: 40,
     rows: 24,
     grid: [],
-    
+
     isSeaCell: function(c, r) {
         if (r < 0 || r >= 24 || c < 0 || c >= 40) return false;
         let maxSeaCol = 10;
@@ -49,10 +166,10 @@ const MAP = window.MAP = {
         else if (r === 20 || r === 21) maxSeaCol = 6;
         else if (r === 22) maxSeaCol = 5;
         else if (r === 23) maxSeaCol = 3;
-        
+
         return c <= maxSeaCol;
     },
-    
+
     isAreaSea: function(c, r, w, h) {
         for (let dr = 0; dr < h; dr++) {
             for (let dc = 0; dc < w; dc++) {
@@ -63,7 +180,7 @@ const MAP = window.MAP = {
         }
         return true;
     },
-    
+
     isAreaLand: function(c, r, w, h) {
         for (let dr = 0; dr < h; dr++) {
             for (let dc = 0; dc < w; dc++) {

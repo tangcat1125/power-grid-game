@@ -107,3 +107,123 @@
     background: #008800;
     transform: scale(1.02);
 }
+
+#lobby-container #btn-open-credits {
+    width: 100%;
+    margin-top: 1vw;
+    padding: 0.8vw;
+    font-size: 1.5vw;
+    font-weight: bold;
+    background: #3b5998;
+    color: #fff;
+    border: 0.3vw solid #8b9dc3;
+    border-radius: 0.5vw;
+    cursor: pointer;
+    font-family: inherit;
+    transition: all 0.2s;
+}
+#lobby-container #btn-open-credits:hover {
+    background: #4e69a2;
+    transform: scale(1.02);
+}
+
+/* Credits Modal styles */
+#credits-overlay {
+    position: fixed;
+    top: 0; left: 0;
+    width: 100vw; height: 100vh;
+    background: rgba(0, 0, 0, 0.85);
+    z-index: 4000;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+}
+.credits-modal {
+    background: #0000aa;
+    border: 0.4vw solid #ffffff;
+    border-radius: 1vw;
+    padding: 2vw;
+    width: 75vw;
+    max-height: 80vh;
+    overflow-y: auto;
+    color: white;
+    box-shadow: 0 0 3vw rgba(255,255,255,0.3);
+    font-family: 'Courier New', Courier, monospace;
+}
+.credits-title {
+    font-size: 2.2vw;
+    color: #ffd700;
+    text-align: center;
+    border-bottom: 0.3vw double #fff;
+    padding-bottom: 0.8vw;
+    margin-top: 0;
+    margin-bottom: 1vw;
+    text-shadow: 2px 2px #000;
+}
+.credits-subtitle {
+    font-size: 1.4vw;
+    color: #00ffff;
+    text-align: center;
+    margin-bottom: 1.5vw;
+    font-weight: bold;
+}
+.credits-section-title {
+    font-size: 1.3vw;
+    color: #ffd700;
+    border-left: 0.4vw solid #ffd700;
+    padding-left: 0.6vw;
+    margin: 1.5vw 0 0.8vw 0;
+    font-weight: bold;
+}
+.supporters-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 0.8vw;
+    background: rgba(255, 255, 255, 0.1);
+    padding: 1vw;
+    border-radius: 0.5vw;
+    margin-bottom: 1.5vw;
+    font-size: 1.1vw;
+    border: 1px dashed #aaa;
+}
+.supporter-item {
+    padding: 0.4vw;
+    background: rgba(0, 0, 0, 0.3);
+    border-radius: 0.3vw;
+}
+.thankyou-box {
+    background: rgba(255, 255, 255, 0.08);
+    padding: 1vw;
+    border-radius: 0.5vw;
+    border: 1px solid #555;
+    font-size: 1.1vw;
+    line-height: 1.6;
+    margin-bottom: 1.5vw;
+}
+.thankyou-lang {
+    margin-bottom: 0.8vw;
+}
+.thankyou-lang-title {
+    font-weight: bold;
+    color: #00ffcc;
+    margin-bottom: 0.2vw;
+}
+.credits-close-btn {
+    width: 30%;
+    margin: 1vw auto 0 auto;
+    display: block;
+    padding: 0.8vw;
+    font-size: 1.4vw;
+    font-weight: bold;
+    background: #cc0000;
+    color: white;
+    border: 0.2vw solid white;
+    border-radius: 0.5vw;
+    cursor: pointer;
+    text-align: center;
+    transition: all 0.2s;
+}
+.credits-close-btn:hover {
+    background: #ff3333;
+    transform: scale(1.03);
+}

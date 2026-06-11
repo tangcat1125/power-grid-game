@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="zh-TW">
 <head>
     <meta charset="UTF-8">
@@ -13,12 +13,20 @@
         window.addEventListener('DOMContentLoaded', () => {
             window.LOBBY_SYSTEM.create(document.getElementById('lobby-root'), {
                 onStart: function(configs, settings) {
-                    // Save configs to sessionStorage
-                    sessionStorage.setItem('powerGridConfigs', JSON.stringify(configs));
-                    sessionStorage.setItem('powerGridSettings', JSON.stringify(settings || {maxYears: 3, bankruptcyEnabled: true}));
-                    
-                    // 為了讓網址列停留在 index.html，我們把畫面替換成滿版 iframe 來載入 game.html
-                    document.body.innerHTML = '<iframe src="game.html" style="width:100vw; height:100vh; border:none; margin:0; padding:0; display:block; overflow:hidden;"></iframe>';
+                    // Save configs to sessionStorage (fallback)
+                    try {
+                        sessionStorage.setItem('powerGridConfigs', JSON.stringify(configs));
+                        sessionStorage.setItem('powerGridSettings', JSON.stringify(settings || {maxYears: 3, bankruptcyEnabled: true}));
+                    } catch (e) {
+                        console.warn("sessionStorage failed:", e);
+                    }
+
+                    // Pass via URL query parameters for file:// protocol reliability
+                    const configsParam = encodeURIComponent(JSON.stringify(configs));
+                    const settingsParam = encodeURIComponent(JSON.stringify(settings || {maxYears: 3, bankruptcyEnabled: true}));
+
+                    // 轉向遊戲 game.html，我們前置 iframe 載入 game.html (帶參數)
+                    document.body.innerHTML = `<iframe src="game.html?configs=${configsParam}&settings=${settingsParam}" style="width:100vw; height:100vh; border:none; margin:0; padding:0; display:block; overflow:hidden;"></iframe>`;
                 }
             });
         });

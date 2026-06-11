@@ -1,4 +1,4 @@
-const ENGINE = window.ENGINE = {
+﻿const ENGINE = window.ENGINE = {
     inciteVillageForAttack: function(targetPlayer) {
         let targetVillage = null;
         if (targetPlayer && targetPlayer.buildings && targetPlayer.buildings.length > 0) {
@@ -81,6 +81,29 @@ const ENGINE = window.ENGINE = {
         return 0; // Not a black card
     },
 
+    buyCard: function(player, cardId) {
+        const cardProto = window.ACTION_CARDS.find(c => c.id === cardId);
+        if (!cardProto) return false;
+
+        const cost = window.getCardCost(cardProto);
+
+        if (player.money < cost) {
+            alert("資金不足，無法購買該卡片！");
+            return false;
+        }
+
+        player.money -= cost;
+        const newCard = { ...cardProto, uid: Math.random().toString(36).substr(2, 9) };
+        player.hand.push(newCard);
+
+        console.log(`Player ${player.company.name} bought card ${cardProto.name} for ${cost}G.`);
+
+        if (!window.STATE.monthlyEvents) window.STATE.monthlyEvents = [];
+        window.STATE.monthlyEvents.push({ type: 'buy_card', id: cardId, playerName: player.company.name });
+
+        return true;
+    },
+
     drawCards: function(player) {
         if (player.darknessPoints === undefined) {
             player.darknessPoints = 1;
@@ -109,7 +132,7 @@ const ENGINE = window.ENGINE = {
             // Check darkness cost if it is a black card
             if (card.type === 'atk' || card.id.startsWith('atk_') || card.id.startsWith('pen_')) {
                 const cost = this.getDarknessCost(card.id);
-                if (player.darknessPoints < cost) {
+                if ((player.darknessPoints || 1) < cost) {
                     // Discard and draw replacement
                     player.discard.push(card);
                     console.log(`Player ${player.company.name} drew ${card.name} but has insufficient darkness points (${player.darknessPoints} < ${cost}). Discarded.`);
@@ -125,20 +148,21 @@ const ENGINE = window.ENGINE = {
         if (cardIndex === -1) return false;
 
         const card = player.hand[cardIndex];
-        
-        // Deduct darkness points if it is a black card
+
+        // Check darkness cost if it is a black card
         if (card.type === 'atk' || card.id.startsWith('atk_') || card.id.startsWith('pen_')) {
             const cost = this.getDarknessCost(card.id);
             if ((player.darknessPoints || 1) < cost) {
                 alert(`【${player.company.name}】黑暗點數不足，無法發動【${card.name}】！`);
                 return false;
             }
-            player.darknessPoints = Math.max(0, (player.darknessPoints || 1) - cost);
+            // Accumulate 1 darkness point instead of deducting!
+            player.darknessPoints = Math.min(10, (player.darknessPoints || 1) + 1);
         }
 
         player.hand.splice(cardIndex, 1);
         player.activeCards.push({ card, targetId });
-        
+
         if (card.type === 'pr') player.stats.prPlayed++;
         if (card.type === 'atk') player.stats.atkPlayed++;
         if (card.type === 'def') player.stats.defPlayed++;
@@ -244,10 +268,10 @@ const ENGINE = window.ENGINE = {
                 }
             } else if (card.type === 'atk') {
                 const targetP = window.STATE.players[action.targetId];
-                
+
                 // 1. Attacker's expenditure increases (launch cost of 800G)
                 player.money = Math.max(0, player.money - 800);
-                
+
                 // 2. Attacker self-trust penalty (dirty tactics reduce trust by 8 points in all villages)
                 window.STATE.villages.forEach(v => {
                     v.influences[player.index] = Math.max(0, v.influences[player.index] - 8);
@@ -257,11 +281,11 @@ const ENGINE = window.ENGINE = {
                 if (targetP) {
                     const validDefIds = window.ATTACK_DEFENSE_MAP[card.id] || [];
                     const defIdx = targetP.activeCards.findIndex(a => a.card.type === 'def' && validDefIds.includes(a.card.id));
-                    
+
                     if (defIdx !== -1) {
                         const defCard = targetP.activeCards.splice(defIdx, 1)[0].card;
                         targetP.discard.push(defCard);
-                        
+
                         alert(`【${player.company.name}】對【${targetP.company.name}】發動【${card.name}】（花費 800G，我方村落支持度下降 8%），但被對手發動【${defCard.name}】成功抵銷！`);
                     } else {
                         // Incite village if it's a rumor, protest, or riot attack card
@@ -271,7 +295,7 @@ const ENGINE = window.ENGINE = {
 
                         // Play attack animation on targeted player's HQ
                         window.RENDERER.spawnAttackEffect(card.id, targetP);
-                        
+
                         // 3. Target's money or construction penalties
                         let penaltyDetail = "";
                         if (card.id === 'atk_protest') {
@@ -296,16 +320,16 @@ const ENGINE = window.ENGINE = {
                             targetP.money = Math.max(0, targetP.money - 1800);
                             targetP.hqHealth = Math.max(0, targetP.hqHealth - 15);
                             penaltyDetail = "縱火毀壞，資金損失 1800G 且總部受損 15%";
-                            
+
                             // Choose a random building of the target player and mark it damaged
                             if (targetP.buildings && targetP.buildings.length > 0) {
                                 const undamaged = targetP.buildings.filter(b => !b.damaged);
-                                const chosen = undamaged.length > 0 
+                                const chosen = undamaged.length > 0
                                     ? undamaged[Math.floor(Math.random() * undamaged.length)]
                                     : targetP.buildings[Math.floor(Math.random() * targetP.buildings.length)];
                                 if (chosen) {
                                     chosen.damaged = true;
-                                    let name = chosen.type === 'hq' ? '總公司' : 
+                                    let name = chosen.type === 'hq' ? '總公司' :
                                               (chosen.type === 'substation' ? '變電所' :
                                                chosen.type === 'pole' ? '電線桿' :
                                                chosen.type === 'tower' ? '高壓電塔' :
@@ -349,7 +373,7 @@ const ENGINE = window.ENGINE = {
                             });
                             penaltyDetail = "面臨反壟斷調查，遭公平會罰款 1500G，且在所有村落的影響力下降 10%";
                         }
-                        
+
                         // 4. Target player's village trust decreases rapidly
                         const incineratorCount = (targetP.buildings || []).filter(b => b.type === 'incinerator').length;
                         let influenceLoss = 15;
@@ -377,7 +401,7 @@ const ENGINE = window.ENGINE = {
         const nonDefs = player.activeCards.filter(a => a.card.type !== 'def');
         player.discard.push(...nonDefs.map(a => a.card));
         player.activeCards = player.activeCards.filter(a => a.card.type === 'def');
-        
+
         // Decrement construction turns for this player
         if (window.STATE.constructions) {
             window.STATE.constructions = window.STATE.constructions.filter(c => {
@@ -422,7 +446,7 @@ const ENGINE = window.ENGINE = {
                     if (b.underMaintenance <= 0) {
                         b.damaged = false;
                         delete b.underMaintenance;
-                        let msg = b.type === 'hq' ? '總公司' : 
+                        let msg = b.type === 'hq' ? '總公司' :
                                   (b.type === 'substation' ? '變電所' :
                                    b.type === 'pole' ? '電線桿' :
                                    b.type === 'tower' ? '高壓電塔' :
@@ -459,14 +483,25 @@ const ENGINE = window.ENGINE = {
     runWeeklySimulation: function() {
         window.STATE.phase = 'simulation';
         window.STATE.dayOfWeek = 1; // 1 to 7
-        
+
         if (!window.STATE.weatherDaysLeft) window.STATE.weatherDaysLeft = 0;
-        
+
         // Show simulation UI prompt
         const simPrompt = document.getElementById('sim-prompt');
         if (simPrompt) simPrompt.style.display = 'block';
 
-        const weathers = ['sun', 'heavy_rain', 'storm']; // Removed monsoon_ne/sw as requested
+        // Choose weather pool based on current season
+        let weathers = ['sun', 'cloudy', 'rain'];
+        const season = window.STATE.season || 'spring';
+        if (season === 'spring') {
+            weathers = ['sun', 'sun', 'cloudy', 'cloudy', 'rain', 'rain', 'heavy_rain'];
+        } else if (season === 'summer') {
+            weathers = ['sun', 'sun', 'sun', 'monsoon_sw', 'monsoon_sw', 'heavy_rain', 'storm'];
+        } else if (season === 'autumn') {
+            weathers = ['sun', 'cloudy', 'monsoon_ne', 'monsoon_ne', 'monsoon_ne', 'rain', 'storm'];
+        } else if (season === 'winter') {
+            weathers = ['cloudy', 'cloudy', 'monsoon_ne', 'monsoon_ne', 'monsoon_ne', 'monsoon_ne', 'rain'];
+        }
 
         const simulateDay = () => {
             if (window.STATE.isGameOver) return;
@@ -485,7 +520,7 @@ const ENGINE = window.ENGINE = {
 
             // Advance Day
             window.STATE.dayOfWeek++;
-            
+
             if (window.STATE.dayOfWeek > 7) {
                 this.finishWeeklySimulation();
             } else {
@@ -503,18 +538,18 @@ const ENGINE = window.ENGINE = {
         window.STATE.dayOfWeek = 1;
         window.STATE.currentPlayerIndex = 0;
         window.STATE.turnCount++;
-        
+
         // Hide simulation UI prompt
         const simPrompt = document.getElementById('sim-prompt');
         if (simPrompt) simPrompt.style.display = 'none';
-        
+
         // Weekly damage check based on weather
         window.STATE.players.forEach(p => {
             if (!p.hq) return;
-            
+
             const hasRepair = p.activeCards && p.activeCards.some(a => a.card.id === 'def_repair');
             let damageFactor = hasRepair ? 0.5 : 1.0;
-            
+
             // Health wear-and-tear
             if (window.STATE.weather === 'heavy_rain') {
                 p.facilityHealth = Math.max(0, p.facilityHealth - Math.round(3 * damageFactor));
@@ -524,7 +559,7 @@ const ENGINE = window.ENGINE = {
                 }
             }
             p.hqHealth = Math.max(0, p.hqHealth - Math.round(2 * damageFactor));
-            
+
             // Consume the def_repair card if used (only if weather is not sun, otherwise keep it)
             if (hasRepair && window.STATE.weather !== 'sun') {
                 const defIdx = p.activeCards.findIndex(a => a.card.id === 'def_repair');
@@ -537,23 +572,23 @@ const ENGINE = window.ENGINE = {
         window.STATE.villages.forEach(v => {
             const vCenterX = v.c + v.w / 2;
             const vCenterY = v.r + v.h / 2;
-            
+
             window.STATE.players.forEach(p => {
                 let minDistance = Infinity;
                 const buildings = p.buildings || [];
-                
+
                 buildings.forEach(b => {
                     let bW = b.w || (b.type === 'pole' ? 1 : (b.type === 'solar_horiz' ? 2 : (b.type === 'solar_vert' ? 1 : 2)));
                     let bH = b.h || (b.type === 'pole' ? 1 : (b.type === 'solar_horiz' ? 1 : (b.type === 'solar_vert' ? 2 : 2)));
                     const bCenterX = b.c + bW / 2;
                     const bCenterY = b.r + bH / 2;
-                    
+
                     const dist = Math.abs(bCenterX - vCenterX) + Math.abs(bCenterY - vCenterY);
                     if (dist < minDistance) {
                         minDistance = dist;
                     }
                 });
-                
+
                 if (minDistance !== Infinity) {
                     let boost = 0;
                     if (minDistance <= 4) {
@@ -563,13 +598,28 @@ const ENGINE = window.ENGINE = {
                     } else if (minDistance <= 12) {
                         boost = 1;
                     }
-                    
+
                     if (boost > 0) {
                         if (!v.influences) v.influences = [0,0,0,0,0,0];
                         v.influences[p.index] = Math.min(100, (v.influences[p.index] || 0) + boost);
                     }
                 }
             });
+        });
+
+        // Penalty from darkness points on village trust (influence)
+        window.STATE.players.forEach(p => {
+            if (!p.hq) return;
+            if (p.darknessPoints > 0) {
+                const penalty = Math.round(p.darknessPoints * 0.5);
+                if (penalty > 0) {
+                    window.STATE.villages.forEach(v => {
+                        if (v.influences) {
+                            v.influences[p.index] = Math.max(0, (v.influences[p.index] || 0) - penalty);
+                        }
+                    });
+                }
+            }
         });
 
         // Event Card drawing
@@ -579,7 +629,7 @@ const ENGINE = window.ENGINE = {
             if (!window.STATE.eventDeck || window.STATE.eventDeck.length === 0) {
                 window.STATE.eventDeck = window.generateEventDeck();
             }
-            
+
             let idx = window.STATE.eventDeck.length - 1;
             while (idx >= 0) {
                 const card = window.STATE.eventDeck[idx];
@@ -594,13 +644,13 @@ const ENGINE = window.ENGINE = {
                     break;
                 }
             }
-            
+
             if (!eventCard) {
                 window.STATE.eventDeck = [];
             }
             attempts++;
         }
-        
+
         if (!eventCard) {
             eventCard = { id: 'evt_wind', name: '強烈風場', type: 'weather', effect: 'all_money_up', value: 1000, img: 'cards/random/event_strong_wind.png', desc: '所有玩家獲得1000G' };
         }
@@ -617,11 +667,11 @@ const ENGINE = window.ENGINE = {
             window.STATE.week = 1;
             window.STATE.month++;
             isNewMonth = true;
-            
+
             // Monthly financial settlement for all players
             window.STATE.players.forEach(p => {
                 if (!p.hq) return;
-                
+
                 const finance = window.RENDERER.calculateFinance(p);
                 p.money = Math.max(0, p.money + finance.net);
                 p.lastNetProfit = finance.net;
@@ -634,7 +684,7 @@ const ENGINE = window.ENGINE = {
                 this.resolveAnnualGrowth();
             }
         }
-        
+
         if (window.STATE.month >= 3 && window.STATE.month <= 5) window.STATE.season = 'spring';
         else if (window.STATE.month >= 6 && window.STATE.month <= 8) window.STATE.season = 'summer';
         else if (window.STATE.month >= 9 && window.STATE.month <= 11) window.STATE.season = 'autumn';
@@ -659,10 +709,10 @@ const ENGINE = window.ENGINE = {
 
     executeEventCard: function(card, drawingPlayer) {
         if (!card) return;
-        
+
         if (!window.STATE.monthlyEvents) window.STATE.monthlyEvents = [];
         window.STATE.monthlyEvents.push({ type: 'disaster', id: card.id });
-        
+
         if (!drawingPlayer) {
             const activePlayers = window.STATE.players.filter(p => p.hq);
             drawingPlayer = activePlayers.length > 0 ? activePlayers[Math.floor(Math.random() * activePlayers.length)] : window.STATE.players[0];
@@ -691,7 +741,7 @@ const ENGINE = window.ENGINE = {
             if (card.id === 'evt_typhoon' || card.id === 'evt_quake') {
                 if (!p.stats) p.stats = {};
                 p.stats.disastersSurvived = (p.stats.disastersSurvived || 0) + 1;
-                
+
                 // Natural disasters can be defended by ANY defense card in their active slots
                 const defIdx = p.activeCards ? p.activeCards.findIndex(a => a.card.type === 'def') : -1;
                 if (defIdx !== -1) {
@@ -738,7 +788,7 @@ const ENGINE = window.ENGINE = {
                 let defended = false;
                 let defenderName = "";
                 let defCardName = "";
-                
+
                 for (let p of window.STATE.players) {
                     if (!p.hq) continue;
                     const defIdx = p.activeCards ? p.activeCards.findIndex(a => a.card.id === 'def_boycott' || a.card.id === 'def_youth') : -1;
@@ -767,18 +817,17 @@ const ENGINE = window.ENGINE = {
                 alert(`由於長照關懷，${randomV.name}的支持度上升了20%！`);
             }
         }
-        
+
         this.updateIncitementStates();
     },
 
     preparePlayerTurn: function() {
         const player = window.STATE.players[window.STATE.currentPlayerIndex];
-        
-        // Increment darkness points by 1 (max 10)
+
+        // Ensure darkness points are initialized
         if (player.darknessPoints === undefined) {
             player.darknessPoints = 1;
         }
-        player.darknessPoints = Math.min(10, player.darknessPoints + 1);
 
         if (player.darknessPoints === 10) {
             // Apply trust penalty: -15% influence, -5% support in all villages
@@ -794,10 +843,15 @@ const ENGINE = window.ENGINE = {
 
         // Draw cards for the new player
         this.drawCards(player);
-        
+
         // Update UI
         window.RENDERER.updateHUD(player);
         window.RENDERER.renderHand(player);
+
+        // Play turn alert sound for human players
+        if (!player.isAI && window.AUDIO_SYNTH) {
+            window.AUDIO_SYNTH.playDongDong();
+        }
 
         // Keep card panel closed by default when turn starts
         const overlay = document.getElementById('card-dashboard-overlay');
